@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (c) 2026 Jelius Basumatary
+
+package layout
+
+import (
+	"fmt"
+	"git.jelius.dev/jelius-sama/mail/internal/config"
+)
+
+templ Head(metadata *Metadata) {
+	<head hx-head="re-eval">
+		if config.EVEnv.Get().Value == config.EMProd.String() {
+			<link hx-preserve="true" href={ fmt.Sprintf("%s/css/output-%s.css", config.EVAssetCDNHostname.Get().Value, config.EVVersion.Get().Value) } rel="stylesheet"/>
+			<link hx-preserve="true" rel="manifest" href={ fmt.Sprintf("%s/manifest.json", config.EVAssetCDNHostname.Get().Value) }/>
+		} else {
+			<link hx-preserve="true" rel="stylesheet" href="/assets/css/output.css"/>
+			<link hx-preserve="true" rel="manifest" href="/assets/manifest.json"/>
+		}
+		<meta hx-preserve="true" charset="UTF-8"/>
+		<meta hx-preserve="true" name="viewport" content="width=device-width, initial-scale=1.0"/>
+		if metadata != nil {
+			<title>{ metadata.Title }</title>
+			for _, link := range metadata.Links {
+				if link.Media != nil {
+					<link rel={ link.Rel } href={ link.Href } media={ *link.Media }/>
+				} else {
+					<link rel={ link.Rel } href={ link.Href }/>
+				}
+			}
+			for _, m := range metadata.Meta {
+				if m.Name != nil {
+					<meta name={ *m.Name } content={ m.Content }/>
+				} else if m.Property != nil {
+					<meta property={ *m.Property } content={ m.Content }/>
+				}
+			}
+		}
+	</head>
+}

@@ -1,0 +1,75 @@
+package home
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/layout"
+	"git.jelius.dev/jelius-sama/mail/template/page"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/card"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/skeleton"
+)
+
+var totalTestCompToLoad = 5
+
+templ search() {
+	@input.Input(input.Props{
+		ID:          "mail-search",
+		Type:        "text",
+		Placeholder: "Search...",
+	})
+}
+
+templ compose() {
+	@button.Button(button.Props{
+		Variant: button.VariantOutline,
+		Size:    button.SizeSm,
+	}) {
+		// @icon.Send()
+		@icon.MailPen()
+		Compose
+	}
+}
+
+// TODO: Handle errors while loading partial components
+templ Page(c *page.PageContext) {
+	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
+		{{
+			c.Metadata = new(layout.Metadata{})
+			c.Metadata.Title = "Home"
+		}}
+	}
+	// Either first page load OR HTMX SPA navigation from x page to home page.
+	if !c.IsPartial || c.IsPartial && c.TargetPart == page.TPBoth {
+		@templ.Flush() {
+			@page.Wrapper(c, search, compose) {
+				@SomeLoadComp(totalTestCompToLoad)
+			}
+		}
+	}
+	// If partial request AND target part is Body AKA request being made from home page itself.
+	if c.IsPartial && c.TargetPart == page.TPBody {
+		@templ.Flush() {
+			@SomeComp(totalTestCompToLoad)
+		}
+	}
+}
+
+templ SomeLoadComp(items int) {
+	<div hx-get="/" hx-trigger="load" hx-swap="outerHTML" class="w-full h-full">
+		for  range(items) {
+			@card.Card(card.Props{Class: "w-full h-32"}) {
+				@card.Header() {
+					@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-2/3"})
+					@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-1/2"})
+				}
+			}
+		}
+	</div>
+}
+
+templ SomeComp(items int) {
+	<div>
+		Hello, World!
+	</div>
+}

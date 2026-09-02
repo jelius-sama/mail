@@ -1,0 +1,27 @@
+package page
+
+import "git.jelius.dev/jelius-sama/mail/template/layout"
+
+templ Wrapper(c *PageContext, headerElements ...func() templ.Component) {
+	if c.IsPartial {
+		switch c.TargetPart {
+			case TPHead:
+				@layout.Head(c.Metadata)
+			case TPBody:
+				@layout.SidebarHeader(headerElements...) {
+					{ children... }
+				}
+			case TPBoth:
+				@layout.Head(c.Metadata)
+				@layout.SidebarHeader(headerElements...) {
+					{ children... }
+				}
+		}
+	} else {
+		@layout.Base(c.Metadata) {
+			@layout.SidebarHeader(headerElements...) {
+				{ children... }
+			}
+		}
+	}
+}

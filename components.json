@@ -1,0 +1,17 @@
+{
+  "$schema": "https://shadcn-templ.com/schema/components.json",
+  "style": "base-luma",
+  "tailwind": {
+    "css": "asset/css/globals.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "rtl": false,
+  "iconLibrary": "lucide",
+  "menuColor": "default-translucent",
+  "menuAccent": "subtle",
+  "aliases": {
+    "components": "git.jelius.dev/jelius-sama/mail/template/primitive",
+    "utils": "git.jelius.dev/jelius-sama/mail/util"
+  }
+}

@@ -1,0 +1,24 @@
+package notfound
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/layout"
+	"git.jelius.dev/jelius-sama/mail/template/page"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/link"
+)
+
+templ Page(c *page.PageContext) {
+	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
+		{{
+			c.Metadata = new(layout.Metadata{})
+			c.Metadata.Title = "404 Not Found"
+		}}
+	}
+	@templ.Flush() {
+		@page.Wrapper(c) {
+			<h1>404 Page Not Found</h1>
+			@link.Link(link.LinkAttr{Href: "/"}) {
+				Go back home
+			}
+		}
+	}
+}

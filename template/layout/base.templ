@@ -1,0 +1,28 @@
+package layout
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/primitive"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/loading"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/toast"
+)
+
+var baseScript = templ.NewOnceHandle()
+
+templ Base(metadata *Metadata) {
+	<!DOCTYPE html>
+	<html lang="en" class="dark">
+		@Head(metadata)
+		<body hx-ext="head-support" class="style-luma">
+			@AppSidebar() {
+				{ children... }
+			}
+			@baseScript.Once() {
+				@HTMXScript()
+				@HTMXHeadSupport()
+				@loading.PageLoadBar()
+				@component.Scripts()
+			}
+			@toast.Toaster()
+		</body>
+	</html>
+}

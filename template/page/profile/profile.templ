@@ -1,0 +1,23 @@
+package profile
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/layout"
+	"git.jelius.dev/jelius-sama/mail/template/page"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/link"
+)
+
+templ Page(c *page.PageContext) {
+	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
+		{{
+			c.Metadata = new(layout.Metadata{})
+			c.Metadata.Title = "Profile"
+		}}
+	}
+	@templ.Flush() {
+		@page.Wrapper(c) {
+			@link.Link(link.LinkAttr{Href: "/"}) {
+				Go back home
+			}
+		}
+	}
+}
