@@ -1,0 +1,61 @@
+package component
+
+import (
+	"git.jelius.dev/jelius-sama/mail/internal/model"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/card"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/skeleton"
+	"time"
+)
+
+templ MailCard(mail model.Mail) {
+	@card.Card() {
+		@card.Header() {
+			@card.Title(card.TitleProps{Class: "flex items-center justify-between w-full min-w-0 gap-2 text-sm font-semibold sm:gap-4"}) {
+				<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Address }>
+					if mail.From != nil {
+						if len(mail.From.Name) != 0 {
+							{ mail.From.Name }
+						} else {
+							{ mail.From.Address }
+						}
+					}
+				</span>
+				<span class="flex-1 min-w-0 truncate text-left" title={ mail.Title }>
+					{ mail.Title }
+				</span>
+				<span
+					class="shrink-0 /* max-w-16 */ max-w-40 truncate text-right text-xs font-normal text-muted-foreground"
+					data-utc-time={ mail.Time.Format(time.RFC3339) }
+				>
+					{ mail.Time.Format(time.RFC3339) }
+				</span>
+			}
+			@card.Description() {
+				if len(mail.BodyText) != 0 {
+					{ generateDescription(mail.BodyText) }
+				} else {
+					{ generateDescription(mail.BodyHTML) }
+				}
+			}
+		}
+	}
+}
+
+func generateDescription(body string) string {
+	return "Card Description"
+}
+
+templ MailCardSkeleton() {
+	@card.Card() {
+		@card.Header() {
+			<div class="flex items-center justify-between w-full min-w-0 gap-2 sm:gap-4 mb-2">
+				@skeleton.Skeleton(skeleton.Props{Class: "shrink min-w-0 w-16 max-w-[10%] h-4"})
+				@skeleton.Skeleton(skeleton.Props{Class: "flex-1 min-w-0 h-4"})
+				@skeleton.Skeleton(skeleton.Props{Class: "shrink-0 w-12 max-w-16 h-3"})
+			</div>
+			@card.Description() {
+				@skeleton.Skeleton(skeleton.Props{Class: "h-3 w-5/6 mt-1"})
+			}
+		}
+	}
+}
