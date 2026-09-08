@@ -1,11 +1,13 @@
 package main
 
 import (
-    "git.jelius.dev/jelius-sama/mail/internal/config"
     "net/http"
     "net/url"
     "os"
     "path/filepath"
+
+    "git.jelius.dev/jelius-sama/mail/internal/config"
+    "git.jelius.dev/jelius-sama/mail/pkg/libmailer"
 
     "github.com/jelius-sama/logger"
 )
@@ -57,6 +59,13 @@ func init() {
     })
 
     logger.Info("Server Data Directory:", dataDir)
+
+    if err := config.InitAppConfig("accounts.ini"); err != nil {
+        logger.Fatal(err)
+    }
+    if err := libmailer.InitLibmailer(); err != nil {
+        logger.Fatal(err)
+    }
 }
 
 func main() {

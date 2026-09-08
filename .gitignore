@@ -1,3 +1,4 @@
 assets/css/output*.css
 *_templ.go
 build/
+accounts.ini

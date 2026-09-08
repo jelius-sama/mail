@@ -9,7 +9,6 @@ import (
 	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
 
 	"git.jelius.dev/jelius-sama/mail/internal/model"
-	"net/mail"
 	"time"
 )
 
@@ -58,10 +57,12 @@ templ Page(c *page.PageContext) {
 			<div class="flex flex-col gap-y-4 mb-4">
 				for range 20 {
 					@component.MailCard(model.Mail{
-						Title:    "Test Mail",
-						BodyText: "Test Description",
-						Time:     time.Now(),
-						From: &mail.Address{
+						Subject: "Test Mail",
+						Body: model.Body{
+							Text: "Test Description",
+						},
+						Time: time.Now(),
+						From: model.MailUser{
 							Name:    "Jelius Basumatary",
 							Address: "work@jelius.dev",
 						},

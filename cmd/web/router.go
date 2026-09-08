@@ -1,13 +1,15 @@
 package main
 
 import (
+    "net/http"
+    "os"
+
+    v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
     "git.jelius.dev/jelius-sama/mail/template/page"
     "git.jelius.dev/jelius-sama/mail/template/page/home"
     "git.jelius.dev/jelius-sama/mail/template/page/notfound"
     "git.jelius.dev/jelius-sama/mail/template/page/profile"
     "git.jelius.dev/jelius-sama/mail/template/primitive"
-    "net/http"
-    "os"
 
     "github.com/a-h/templ"
 )
@@ -49,6 +51,24 @@ func Router() *http.ServeMux {
 
     // The component JS bundle (hashed name plus the shadcn-templ.js alias).
     mux.Handle("GET /component/{bundle}", component.ScriptsHandler())
+
+    // TODO: Fix this multiplexer quirk
+    // ❯ curl -I http://localhost:5000/api/v1/accounts/1/mailboxes/
+    // HTTP/1.1 200 OK
+    // Content-Type: text/html; charset=utf-8
+    // Date: Mon, 07 Sep 2026 18:24:13 GMT
+    // ❯ curl -I http://localhost:5000/api/v1/accounts/1/mailboxes/
+    // HTTP/1.1 200 OK
+    // Content-Type: text/html; charset=utf-8
+    // Date: Mon, 07 Sep 2026 18:24:16 GMT
+
+    mux.HandleFunc("GET /api/v1/accounts/{account_id}/mailboxes", v1.ListMailboxes)
+    mux.HandleFunc("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages", v1.ListMessages)
+    mux.HandleFunc("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/read", v1.ReadMessage)
+    // TODO: Test these API endpoints, the above ones are tested
+    mux.HandleFunc("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/flags", v1.UpdateFlags)
+    mux.HandleFunc("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/move", v1.MoveMessage)
+    mux.HandleFunc("POST /api/v1/accounts/{account_id}/send", v1.SendMessage)
 
     return mux
 }

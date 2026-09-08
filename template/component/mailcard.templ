@@ -11,17 +11,13 @@ templ MailCard(mail model.Mail) {
 	@card.Card() {
 		@card.Header() {
 			@card.Title(card.TitleProps{Class: "flex items-center justify-between w-full min-w-0 gap-2 text-sm font-semibold sm:gap-4"}) {
-				<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Address }>
-					if mail.From != nil {
-						if len(mail.From.Name) != 0 {
-							{ mail.From.Name }
-						} else {
-							{ mail.From.Address }
-						}
-					}
-				</span>
-				<span class="flex-1 min-w-0 truncate text-left" title={ mail.Title }>
-					{ mail.Title }
+				if len(mail.From.Name) != 0 {
+					<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Name }>{ mail.From.Name }</span>
+				} else {
+					<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Address }>{ mail.From.Address }</span>
+				}
+				<span class="flex-1 min-w-0 truncate text-left" title={ mail.Subject }>
+					{ mail.Subject }
 				</span>
 				<span
 					class="shrink-0 /* max-w-16 */ max-w-40 truncate text-right text-xs font-normal text-muted-foreground"
@@ -31,10 +27,10 @@ templ MailCard(mail model.Mail) {
 				</span>
 			}
 			@card.Description() {
-				if len(mail.BodyText) != 0 {
-					{ generateDescription(mail.BodyText) }
+				if len(mail.Body.HTML) != 0 {
+					{ generateDescription(mail.Body.HTML) }
 				} else {
-					{ generateDescription(mail.BodyHTML) }
+					{ generateDescription(mail.Body.Text) }
 				}
 			}
 		}
