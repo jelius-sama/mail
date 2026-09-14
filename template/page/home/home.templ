@@ -7,9 +7,6 @@ import (
 	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
-
-	"git.jelius.dev/jelius-sama/mail/internal/model"
-	"time"
 )
 
 templ search() {
@@ -31,46 +28,65 @@ templ compose() {
 	}
 }
 
+var handle = templ.NewOnceHandle()
+
 // TODO: Handle errors while loading partial components
 templ Page(c *page.PageContext) {
+	// Either first page load OR HTMX SPA navigation from x page to home page.
 	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
 		{{
 			c.Metadata = new(layout.Metadata{})
 			c.Metadata.Title = "Home"
 		}}
 	}
-	// Either first page load OR HTMX SPA navigation from x page to home page.
-	if !c.IsPartial || c.IsPartial && c.TargetPart == page.TPBoth {
-		@templ.Flush() {
-			@page.Wrapper(c, search, compose) {
-				<main>
-					<div hx-get="/" hx-trigger="load" hx-swap="outerHTML" class="flex flex-col gap-y-4 mb-4">
+	@templ.Flush() {
+		@page.Wrapper(c, search, compose) {
+			@handle.Once() {
+				@component.MailCardScript()
+			}
+			<section
+				x-data="{
+					loading: true,
+					messages: [],
+					async fetchMessages() {
+						try {
+							{{ /* TODO: work on sidebar to get the account ID and inbox name */ }}
+							const res = await fetch('/api/v1/accounts/0/mailboxes/INBOX/messages');
+							if (res.ok) {
+								this.messages = await res.json();
+							}
+						} catch (e) {
+							console.error('Failed to fetch messages', e);
+						} finally {
+							this.loading = false;
+						}
+					}
+				}"
+				x-init="fetchMessages()"
+			>
+				<!-- Loading State -->
+				<template x-if="loading">
+					<div class="flex flex-col gap-y-4 mb-4">
 						for range 20 {
 							@component.MailCardSkeleton()
 						}
 					</div>
-				</main>
-			}
-		}
-	}
-	// If partial request AND target part is Body AKA request being made from home page itself.
-	if c.IsPartial && c.TargetPart == page.TPBody {
-		@templ.Flush() {
-			<div class="flex flex-col gap-y-4 mb-4">
-				for range 20 {
-					@component.MailCard(model.Mail{
-						Subject: "Test Mail",
-						Body: model.Body{
-							Text: "Test Description",
-						},
-						Time: time.Now(),
-						From: model.MailUser{
-							Name:    "Jelius Basumatary",
-							Address: "work@jelius.dev",
-						},
-					})
-				}
-			</div>
+				</template>
+				<!-- Loaded State -->
+				<template x-if="!loading">
+					<div class="flex flex-col gap-y-4 mb-4">
+						<template x-for="mail in messages" :key="mail.uid">
+							@component.MailCard()
+						</template>
+						<!-- Empty State -->
+						<template x-if="messages.length === 0">
+							<div class="text-center text-gray-500 py-8">
+								No messages found.
+							</div>
+						</template>
+					</div>
+				</template>
+			</section>
 		}
 	}
 }

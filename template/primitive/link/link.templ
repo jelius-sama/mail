@@ -11,6 +11,24 @@ type LinkAttr struct {
 	Class string
 }
 
+type Target uint8
+
+const (
+	TargetHTMX Target = iota
+	TargetAlpine
+)
+
+func (t Target) String() string {
+	switch t {
+	case TargetAlpine:
+		return "alpine"
+	case TargetHTMX:
+		return "htmx"
+	default:
+		return ""
+	}
+}
+
 templ Link(attr LinkAttr) {
 	<a
 		if len(attr.Id) != 0 {
@@ -32,7 +50,37 @@ templ Link(attr LinkAttr) {
 	</a>
 }
 
-func GetLinkAttr(href string) templ.Attributes {
+func GetLinkAttr(href string, target ...string) templ.Attributes {
+	if len(target) != 0 && target[0] == TargetAlpine.String() {
+		var alpineVar string = (func() string {
+			if len(target) > 2 {
+				var args []any
+				for _, arg := range target[2:] {
+					args = append(args, arg)
+				}
+				return fmt.Sprintf(target[1], args...)
+			}
+			return target[1]
+		}())
+
+		// Use Javascript template literals (backticks) so Alpine can dynamically
+		// inject the variable into the string before assigning it to the DOM attribute.
+		var hxOnExpr = fmt.Sprintf("`if (window.location.pathname === '${%s}') event.preventDefault(); window.pageLoadAnim(100);`", alpineVar)
+
+		return templ.Attributes{
+			":hx-on:htmx:before-request": hxOnExpr,
+			":href":                      alpineVar,
+			":hx-get":                    alpineVar,
+			"hx-target":                  "main",
+			"hx-swap":                    "outerHTML show:window:top",
+			"hx-push-url":                "true",
+
+			// Tells HTMX to attach event listeners to this element
+			// after Alpine finishes building it.
+			"x-init": "htmx.process($el)",
+		}
+	}
+
 	return templ.Attributes{
 		"hx-on:htmx:before-request": fmt.Sprintf("if (window.location.pathname === '%s') event.preventDefault(); window.pageLoadAnim(100);", href),
 		"href":                      href,

@@ -5,6 +5,7 @@ import (
     "fmt"
     "net/http"
     "strconv"
+    "time"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
     "git.jelius.dev/jelius-sama/mail/internal/config"
@@ -141,7 +142,7 @@ func ListMessages(w http.ResponseWriter, r *http.Request) {
             UID:     uint32(msg.UID), // Extract UID
             Subject: msg.Envelope.Subject,
             From:    fromName,
-            Date:    msg.Envelope.Date.Format("2006-01-02 15:04:05"),
+            Date:    msg.Envelope.Date.UTC().Format(time.RFC3339),
             Unread:  isUnread,
         })
     }

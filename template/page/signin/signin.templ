@@ -19,11 +19,11 @@ templ Page(c *page.PageContext) {
 	}
 	@templ.Flush() {
 		@page.Wrapper(c) {
-			<main class="flex w-full items-center justify-center p-6 md:p-10">
+			<section class="flex w-full items-center justify-center p-6 md:p-10">
 				<div id="signin" class="w-full max-w-sm">
 					@SigninCard()
 				</div>
-			</main>
+			</section>
 		}
 	}
 }

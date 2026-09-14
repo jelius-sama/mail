@@ -15,11 +15,11 @@ templ Page(c *page.PageContext) {
 	}
 	@templ.Flush() {
 		@page.Wrapper(c) {
-			<main>
+			<section>
 				@link.Link(link.LinkAttr{Href: "/"}) {
 					Go back home
 				}
-			</main>
+			</section>
 		}
 	}
 }

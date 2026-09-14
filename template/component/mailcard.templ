@@ -1,53 +1,88 @@
 package component
 
 import (
-	"git.jelius.dev/jelius-sama/mail/internal/model"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/card"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/link"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/skeleton"
-	"time"
 )
 
-templ MailCard(mail model.Mail) {
-	@card.Card() {
-		@card.Header() {
-			@card.Title(card.TitleProps{Class: "flex items-center justify-between w-full min-w-0 gap-2 text-sm font-semibold sm:gap-4"}) {
-				if len(mail.From.Name) != 0 {
-					<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Name }>{ mail.From.Name }</span>
-				} else {
-					<span class="shrink min-w-0 max-w-[10%] truncate text-muted-foreground" title={ mail.From.Address }>{ mail.From.Address }</span>
-				}
-				<span class="flex-1 min-w-0 truncate text-left" title={ mail.Subject }>
-					{ mail.Subject }
-				</span>
-				<span
-					class="shrink-0 /* max-w-16 */ max-w-40 truncate text-right text-xs font-normal text-muted-foreground"
-					data-utc-time={ mail.Time.Format(time.RFC3339) }
-				>
-					{ mail.Time.Format(time.RFC3339) }
-				</span>
+templ MailCardScript() {
+	<script>
+		// Use window.* to prevent "Identifier already declared" errors when looping
+		window.generateDescription = window.generateDescription || function(mail) {
+			return "TODO: generateDescription() -> summerizeAlgorithm";
+		};
+
+		window.formatMailDate = window.formatMailDate || function(utcString) {
+			if (!utcString) return "";
+			const d = new Date(utcString); // Automatically parses into the client's local timezone
+			const now = new Date();
+
+			const diffMs = now - d;
+			const diffHours = diffMs / (1000 * 60 * 60);
+
+			// Calculate calendar days difference to accurately determine "Yesterday"
+			const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+			const emailDate = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+			const calendarDiffDays = Math.round((today - emailDate) / (1000 * 60 * 60 * 24));
+
+			// Less than 12 hours old
+			if (diffHours < 12) {
+				return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+			} else if (calendarDiffDays === 1) { // Yesterday
+				return "Yesterday";
+			} else if (calendarDiffDays < 7) { // Less than a week old
+				return d.toLocaleDateString([], { weekday: 'long' }); // e.g., Monday
+			} else { // More than a week old
+				const day = String(d.getDate()).padStart(2, '0');
+				const month = String(d.getMonth() + 1).padStart(2, '0');
+				const year = d.getFullYear();
+				return `${day} - ${month} - ${year}`;
 			}
-			@card.Description() {
-				if len(mail.Body.HTML) != 0 {
-					{ generateDescription(mail.Body.HTML) }
-				} else {
-					{ generateDescription(mail.Body.Text) }
+		};
+	</script>
+}
+
+templ MailCard() {
+	<a { link.GetLinkAttr("", link.TargetAlpine.String(), "'/read/' + %s", "mail.uid")... }>
+		@card.Card(card.Props{Attributes: templ.Attributes{":class": "mail.unread ? '' : 'opacity-60'"}}) {
+			@card.Header() {
+				@card.Title(card.TitleProps{Class: "flex items-center justify-between w-full min-w-0 gap-2 text-sm sm:gap-4"}) {
+					<span
+						class="w-48 lg:w-64 shrink-0 truncate"
+						:class="mail.unread ? 'font-bold text-foreground' : 'font-normal text-muted-foreground'"
+						x-bind:title="mail.from"
+						x-text="mail.from"
+					></span>
+					<span
+						class="flex-1 min-w-0 truncate text-left"
+						:class="mail.unread ? 'font-bold text-foreground' : 'font-normal text-muted-foreground'"
+						x-bind:title="mail.subject"
+						x-text="mail.subject"
+					></span>
+					<span
+						class="w-32 shrink-0 truncate text-right text-xs"
+						:class="mail.unread ? 'font-bold text-foreground' : 'font-normal text-muted-foreground'"
+						x-bind:data-utc-time="mail.date"
+						x-text="window.formatMailDate(mail.date)"
+					></span>
+				}
+				@card.Description() {
+					<span class="mt-1 block text-sm" x-text="window.generateDescription(mail)"></span>
 				}
 			}
 		}
-	}
-}
-
-func generateDescription(body string) string {
-	return "Card Description"
+	</a>
 }
 
 templ MailCardSkeleton() {
 	@card.Card() {
 		@card.Header() {
 			<div class="flex items-center justify-between w-full min-w-0 gap-2 sm:gap-4 mb-2">
-				@skeleton.Skeleton(skeleton.Props{Class: "shrink min-w-0 w-16 max-w-[10%] h-4"})
+				// Align the skeleton widths with the new fixed widths of the actual cards
+				@skeleton.Skeleton(skeleton.Props{Class: "w-48 lg:w-64 shrink-0 h-4"})
 				@skeleton.Skeleton(skeleton.Props{Class: "flex-1 min-w-0 h-4"})
-				@skeleton.Skeleton(skeleton.Props{Class: "shrink-0 w-12 max-w-16 h-3"})
+				@skeleton.Skeleton(skeleton.Props{Class: "w-24 shrink-0 h-3"})
 			</div>
 			@card.Description() {
 				@skeleton.Skeleton(skeleton.Props{Class: "h-3 w-5/6 mt-1"})
