@@ -44,7 +44,13 @@ func ListMessages(w http.ResponseWriter, r *http.Request) {
     }
 
     var mailbox = r.PathValue("mailbox")
-    var account, exists = config.AppConfig.Account[r.PathValue("account_id")]
+    var accID, err = strconv.Atoi(r.PathValue("account_id"))
+    if err != nil {
+        inexistentAccount(w)
+        return
+    }
+
+    account, exists := config.AppConfig.Account[accID]
     if !exists {
         inexistentAccount(w)
         return
@@ -57,7 +63,7 @@ func ListMessages(w http.ResponseWriter, r *http.Request) {
     }
     defer client.Close()
 
-    if err := client.Login(account.Email, account.Password).Wait(); err != nil {
+    if err := client.Login(account.User.Address, account.Password).Wait(); err != nil {
         imapAuthErr(w, err)
         return
     }

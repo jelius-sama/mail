@@ -3,8 +3,9 @@ package model
 import "time"
 
 type MailUser struct {
-    Address string
-    Name    string
+    Address      string
+    Name         string
+    NamedAddress string
 }
 
 type Mail struct {

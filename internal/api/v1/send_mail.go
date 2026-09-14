@@ -2,13 +2,14 @@ package v1
 
 import (
     "net/http"
+    "strconv"
     "strings"
     "time"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
     "git.jelius.dev/jelius-sama/mail/internal/config"
     "git.jelius.dev/jelius-sama/mail/internal/model"
-    "git.jelius.dev/jelius-sama/mail/pkg/libmailer"
+    "git.jelius.dev/jelius-sama/mail/util"
     "github.com/emersion/go-imap/v2"
     "github.com/emersion/go-imap/v2/imapclient"
 )
@@ -30,33 +31,30 @@ func parseNamedAddress(namedAddress string) string {
 }
 
 func SendMessage(w http.ResponseWriter, r *http.Request) {
-    var account, exists = config.AppConfig.Account[r.PathValue("account_id")]
+    var accID, err = strconv.Atoi(r.PathValue("account_id"))
+    if err != nil {
+        inexistentAccount(w)
+        return
+    }
+
+    var account, exists = config.AppConfig.Account[accID]
     if !exists {
         inexistentAccount(w)
         return
     }
 
-    var name = parseNamedAddress(account.NamedAddress)
-
-    // TODO: use request body instead of hardcoding
-    var rawEmailBytes, sendErr = libmailer.SendMail(model.Mail{
-        From: model.MailUser{
-            Address: account.Email,
-            Name:    name,
-        },
-        To: model.MailUser{
-            Address: "work@jelius.dev",
-            Name:    "Jelius Basumatary",
-        },
-        // TODO: Use HTML to build a signature email style
-        Body: model.Body{
+    var rawEmailBytes, sendErr = util.SendMail(model.Mail{
+        From: config.AppConfig.Account[accID].User,
+        // TODO: use request body instead of hardcoding
+        To: config.AppConfig.Account[1].User,
+        Body: model.Body{ // TODO: Use HTML to build a signature email style
             HTML: "<html><body><h1>This is a plain text message.</h1></body></html>",
         },
         Subject:    "Hello World",
         BCC:        nil,
         CC:         nil,
         Attachment: nil,
-    })
+    }, nil)
     if sendErr != nil {
         api.Error(w, config.ErrorResponse{
             Code:    http.StatusInternalServerError,
@@ -74,7 +72,7 @@ func SendMessage(w http.ResponseWriter, r *http.Request) {
 
     defer client.Close()
 
-    if err := client.Login(account.Email, account.Password).Wait(); err != nil {
+    if err := client.Login(account.User.Address, account.Password).Wait(); err != nil {
         imapAuthErr(w, err)
         return
     }
