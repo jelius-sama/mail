@@ -9,6 +9,7 @@ import (
     "git.jelius.dev/jelius-sama/mail/internal/api"
     "git.jelius.dev/jelius-sama/mail/internal/config"
     "git.jelius.dev/jelius-sama/mail/internal/model"
+    "git.jelius.dev/jelius-sama/mail/template/page/signin"
     "git.jelius.dev/jelius-sama/mail/util"
     "github.com/golang-jwt/jwt/v5"
 )
@@ -72,12 +73,13 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    if email == config.AppConfig.Server.AdminEmail {
+    if email != config.AppConfig.Server.AdminEmail {
         api.Error(w, config.ErrorResponse{
             Code:    http.StatusUnauthorized,
             Message: "invalid credentials",
             Error:   nil,
         })
+        return
     }
 
     if ok := util.VerifySHA512Hex(password, config.AppConfig.Server.AdminPassword); !ok {
@@ -115,7 +117,7 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
         To:      config.AppConfig.Account[0].User, // NOTE: Line 25-26
         Subject: "Your auth token",
         Body: model.Body{
-            HTML: fmt.Sprintf("<h1>%s<h1>", otp),
+            HTML: fmt.Sprintf("<html><h1>%s<h1></html>", otp),
         },
         CC:  nil, // NOTE: maybe cc to all configured accounts?
         BCC: nil,
@@ -138,7 +140,9 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
         MaxAge:   int(OTPTTL.Seconds()),
     })
 
-    w.WriteHeader(http.StatusNoContent)
+    w.Header().Set("Content-Type", "text/html; charset=utf-8")
+    w.WriteHeader(http.StatusAccepted)
+    signin.OtpFragment().Render(r.Context(), w)
 }
 
 func VerifyOTP(w http.ResponseWriter, r *http.Request) {
@@ -237,6 +241,12 @@ func VerifyOTP(w http.ResponseWriter, r *http.Request) {
         MaxAge:   int(AuthTokenTTL.Seconds()),
     })
 
-    w.WriteHeader(http.StatusOK)
+    if r.Header.Get("HX-Request") == "true" {
+        w.Header().Set("HX-Redirect", "/")
+        w.WriteHeader(http.StatusOK)
+    } else {
+        // Standard non-htmx browser redirect
+        http.Redirect(w, r, "/", http.StatusSeeOther)
+    }
 }
 

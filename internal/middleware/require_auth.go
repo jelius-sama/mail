@@ -3,6 +3,7 @@ package middleware
 import (
     "fmt"
     "net/http"
+    "strings"
     "time"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
@@ -17,12 +18,23 @@ func RequireAuth(next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         var cookie, err = r.Cookie("auth_token")
         if err != nil {
-            api.Error(w, config.ErrorResponse{
-                Code:    http.StatusUnauthorized,
-                Message: "Authenticate yourself first",
-                Error:   nil,
-            })
-            return
+            if strings.Contains(r.URL.Path, "/api/") {
+                api.Error(w, config.ErrorResponse{
+                    Code:    http.StatusUnauthorized,
+                    Message: "Authenticate yourself first",
+                    Error:   nil,
+                })
+                return
+            } else {
+                if r.Header.Get("HX-Request") == "true" {
+                    w.Header().Set("HX-Redirect", "/sign-in")
+                    w.WriteHeader(http.StatusOK)
+                } else {
+                    // Standard non-htmx browser redirect
+                    http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
+                }
+                return
+            }
         }
 
         var claims = &auth.AuthClaims{}
@@ -36,22 +48,44 @@ func RequireAuth(next http.Handler) http.Handler {
         })
 
         if jwtParseErr != nil || !parsed.Valid {
-            api.Error(w, config.ErrorResponse{
-                Code:    http.StatusUnauthorized,
-                Message: "Token is invalid or expired",
-                Error:   nil,
-            })
-            return
+            if strings.Contains(r.URL.Path, "/api/") {
+                api.Error(w, config.ErrorResponse{
+                    Code:    http.StatusUnauthorized,
+                    Message: "Token is invalid or expired",
+                    Error:   nil,
+                })
+                return
+            } else {
+                if r.Header.Get("HX-Request") == "true" {
+                    w.Header().Set("HX-Redirect", "/sign-in")
+                    w.WriteHeader(http.StatusOK)
+                } else {
+                    // Standard non-htmx browser redirect
+                    http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
+                }
+                return
+            }
         }
 
         if subject, err := claims.GetSubject(); true {
             if subject != auth.StageAuthenticated.String() || err != nil {
-                api.Error(w, config.ErrorResponse{
-                    Code:    http.StatusForbidden,
-                    Message: "Insufficient authentication level",
-                    Error:   nil,
-                })
-                return
+                if strings.Contains(r.URL.Path, "/api/") {
+                    api.Error(w, config.ErrorResponse{
+                        Code:    http.StatusForbidden,
+                        Message: "Insufficient authentication level",
+                        Error:   nil,
+                    })
+                    return
+                } else {
+                    if r.Header.Get("HX-Request") == "true" {
+                        w.Header().Set("HX-Redirect", "/sign-in")
+                        w.WriteHeader(http.StatusOK)
+                    } else {
+                        // Standard non-htmx browser redirect
+                        http.Redirect(w, r, "/sign-in", http.StatusSeeOther)
+                    }
+                    return
+                }
             }
         }
 
@@ -61,21 +95,19 @@ func RequireAuth(next http.Handler) http.Handler {
         // Re-sign the token with the updated claims
         var token = jwt.NewWithClaims(jwt.SigningMethodHS512, claims)
         var signed, signErr = token.SignedString(config.AppConfig.Server.JWTToken)
-        if signErr != nil {
+        if signErr == nil {
+            http.SetCookie(w, &http.Cookie{
+                Name:     auth.AuthCookieName,
+                Value:    signed,
+                Path:     "/sign-in",
+                HttpOnly: true,
+                Secure:   true,
+                SameSite: http.SameSiteStrictMode,
+                MaxAge:   int(auth.AuthTokenTTL.Seconds()),
+            })
+        } else {
             logger.Error(signErr)
-            return
         }
-
-        // Inject the renewed cookie into the response
-        http.SetCookie(w, &http.Cookie{
-            Name:     auth.AuthCookieName,
-            Value:    signed,
-            Path:     "/",
-            HttpOnly: true,
-            Secure:   true,
-            SameSite: http.SameSiteStrictMode,
-            MaxAge:   int(auth.AuthTokenTTL.Seconds()),
-        })
 
         // Hand over to the protected route
         next.ServeHTTP(w, r)
