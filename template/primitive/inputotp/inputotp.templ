@@ -1,0 +1,180 @@
+package inputotp
+
+import (
+	"context"
+	"strconv"
+
+	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
+	"git.jelius.dev/jelius-sama/mail/util"
+)
+
+type ctxKey string
+
+const stateKey ctxKey = "inputotpState"
+
+type ctxState struct {
+	value string
+}
+
+func state(ctx context.Context) ctxState {
+	if s, ok := ctx.Value(stateKey).(ctxState); ok {
+		return s
+	}
+	return ctxState{}
+}
+
+type Props struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+	Value      string
+	Name       string
+	Form       string
+	// Pattern restricts input to a regular expression, e.g.
+	// inputotp.RegexpOnlyDigits (input-otp's REGEXP constants).
+	Pattern  string
+	Disabled bool
+	Required bool
+}
+
+// The pattern constants of the input-otp library.
+const (
+	RegexpOnlyDigits         = "^\\d+$"
+	RegexpOnlyChars          = "^[a-zA-Z]+$"
+	RegexpOnlyDigitsAndChars = "^[a-zA-Z0-9]+$"
+)
+
+type GroupProps struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+}
+
+type SlotProps struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+	Index      int
+}
+
+type SeparatorProps struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+}
+
+// InputOTP is the pendant of the input-otp library shadcn wraps: one real
+// input stretched invisibly over the whole container captures focus, typing
+// and paste, while the slots only render the characters and the fake caret.
+templ InputOTP(props ...Props) {
+	{{ var p Props }}
+	if len(props) > 0 {
+		{{ p = props[0] }}
+	}
+	{{ ctx = context.WithValue(ctx, stateKey, ctxState{value: p.Value}) }}
+	<div
+		data-slot="input-otp"
+		data-tui-inputotp
+		if p.Pattern != "" {
+			data-tui-inputotp-pattern={ p.Pattern }
+		}
+		class={ util.CN("cn-input-otp relative flex items-center has-disabled:opacity-50", p.Class) }
+		{ p.Attributes... }
+	>
+		{ children... }
+		<input
+			if p.ID != "" {
+				id={ p.ID }
+			}
+			data-tui-inputotp-input
+			type="text"
+			inputmode="numeric"
+			autocomplete="one-time-code"
+			spellcheck="false"
+			if p.Value != "" {
+				value={ p.Value }
+			}
+			if p.Name != "" {
+				name={ p.Name }
+			}
+			if p.Form != "" {
+				form={ p.Form }
+			}
+			disabled?={ p.Disabled }
+			required?={ p.Required }
+			class="cn-input-otp-input absolute inset-y-0 left-0 h-full opacity-0 disabled:cursor-not-allowed"
+			style="width:calc(100% + 40px);clip-path:inset(0 40px 0 0)"
+		/>
+	</div>
+}
+
+templ Group(props ...GroupProps) {
+	{{ var p GroupProps }}
+	if len(props) > 0 {
+		{{ p = props[0] }}
+	}
+	<div
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		data-slot="input-otp-group"
+		class={ util.CN("cn-input-otp-group flex items-center", p.Class) }
+		{ p.Attributes... }
+	>
+		{ children... }
+	</div>
+}
+
+templ Slot(props ...SlotProps) {
+	{{ var p SlotProps }}
+	if len(props) > 0 {
+		{{ p = props[0] }}
+	}
+	{{
+		s := state(ctx)
+		char := ""
+		if p.Index >= 0 && p.Index < len(s.value) {
+			char = string(s.value[p.Index])
+		}
+	}}
+	<div
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		data-slot="input-otp-slot"
+		data-tui-inputotp-slot
+		data-tui-inputotp-index={ strconv.Itoa(p.Index) }
+		class={
+			util.CN(
+				"cn-input-otp-slot relative flex items-center justify-center data-[active=true]:z-10",
+				p.Class,
+			),
+		}
+		{ p.Attributes... }
+	>
+		<span data-tui-inputotp-char>{ char }</span>
+		// input-otp only mounts the caret in the active empty slot; ours starts
+		// hidden and inputotp.js toggles hidden/flex.
+		<div data-tui-inputotp-caret class="cn-input-otp-caret pointer-events-none absolute inset-0 hidden items-center justify-center">
+			<div class="cn-input-otp-caret-line"></div>
+		</div>
+	</div>
+}
+
+templ Separator(props ...SeparatorProps) {
+	{{ var p SeparatorProps }}
+	if len(props) > 0 {
+		{{ p = props[0] }}
+	}
+	<div
+		if p.ID != "" {
+			id={ p.ID }
+		}
+		data-slot="input-otp-separator"
+		role="separator"
+		class={ util.CN("cn-input-otp-separator flex items-center", p.Class) }
+		{ p.Attributes... }
+	>
+		@icon.Minus()
+	</div>
+}

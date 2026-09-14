@@ -15,10 +15,12 @@ templ Page(c *page.PageContext) {
 	}
 	@templ.Flush() {
 		@page.Wrapper(c) {
-			<h1>404 Page Not Found</h1>
-			@link.Link(link.LinkAttr{Href: "/"}) {
-				Go back home
-			}
+			<main>
+				<h1>404 Page Not Found</h1>
+				@link.Link(link.LinkAttr{Href: "/"}) {
+					Go back home
+				}
+			</main>
 		}
 	}
 }

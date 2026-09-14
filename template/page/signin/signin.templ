@@ -1,0 +1,251 @@
+package signin
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/layout"
+	"git.jelius.dev/jelius-sama/mail/template/page"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/card"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/field"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/inputotp"
+)
+
+templ Page(c *page.PageContext) {
+	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
+		{{
+			c.Metadata = &layout.Metadata{}
+			c.Metadata.Title = "Sign in"
+		}}
+	}
+	@templ.Flush() {
+		@page.Wrapper(c) {
+			<main class="flex w-full items-center justify-center p-6 md:p-10">
+				<div id="signin" class="w-full max-w-sm">
+					@SigninCard()
+				</div>
+			</main>
+		}
+	}
+}
+
+templ SigninCard() {
+	@card.Card() {
+		@card.Header() {
+			@card.Title() {
+				Sign in to your account
+			}
+			@card.Description() {
+				Enter your email and password below
+			}
+		}
+		<form
+			id="signin-form"
+			hx-post="/api/service/auth/sign-in"
+			hx-target="#signin"
+			hx-swap="outerHTML"
+		>
+			@card.Content() {
+				@field.Group() {
+					@field.Field() {
+						@field.Label(field.LabelProps{For: "signin-email"}) {
+							Email
+						}
+						@input.Input(input.Props{
+							ID:          "signin-email",
+							Name:        "email",
+							Type:        "email",
+							Placeholder: "you@example.com",
+							Required:    true,
+						})
+					}
+					@field.Field() {
+						@field.Label(field.LabelProps{For: "signin-password"}) {
+							Password
+						}
+						@input.Input(input.Props{
+							ID:       "signin-password",
+							Name:     "password",
+							Type:     "password",
+							Required: true,
+						})
+					}
+				}
+			}
+			@card.Footer(card.FooterProps{Class: "flex-col gap-2 py-7"}) {
+				@button.Button(button.Props{
+					Type:       button.TypeSubmit,
+					Class:      "w-full",
+					Attributes: templ.Attributes{"id": "signin-submit"},
+				}) {
+					Login
+				}
+			}
+		</form>
+	}
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			var form = document.getElementById("signin-form");
+			if (!form) return;
+
+			var fields = form.querySelectorAll("input, button");
+			var loadingToastId = null;
+
+			function setDisabled(disabled) {
+				fields.forEach(function (el) {
+					el.disabled = disabled;
+				});
+			}
+
+			// Fires the instant htmx issues the request - before any
+			// response has come back - so this is where the loading toast
+			// and the disabled state belong.
+			form.addEventListener("htmx:beforeRequest", function () {
+				setDisabled(true);
+				loadingToastId = window.tui.toast.add({
+					type: "loading",
+					title: "Signing in\u2026",
+				});
+			});
+
+			// Fires after the response comes back, whether htmx swapped
+			// content or not.
+			form.addEventListener("htmx:afterRequest", function (evt) {
+				if (loadingToastId) {
+					window.tui.toast.close(loadingToastId);
+					loadingToastId = null;
+				}
+
+				if (evt.detail.successful) {
+					// 202: htmx already swapped div#signin-form out for the
+					// OTP-stage markup the server returned. The form (and
+					// these disabled inputs) no longer exist - nothing to
+					// re-enable.
+					return;
+				}
+
+				// Any non-2xx response: server sends
+				// { code: number, message: string } as JSON.
+				let message = "Something went wrong. Please try again.";
+				try {
+					var body = JSON.parse(evt.detail.xhr.responseText);
+					if (body && body.message) message = body.message;
+				} catch (e) {
+					// Non-JSON error body - fall back to the default message.
+				}
+
+				window.tui.toast.add({
+					type: "error",
+					title: "Sign in failed",
+					description: message,
+				});
+				setDisabled(false);
+			});
+		})();
+	</script>
+}
+
+templ OtpFragment() {
+	<div id="otp" class="w-full max-w-sm">
+		@OtpCard()
+	</div>
+}
+
+templ OtpCard() {
+	@card.Card() {
+		@card.Header() {
+			@card.Title() {
+				Enter verification code
+			}
+			@card.Description() {
+				We emailed a 6-digit code to your address. It expires shortly, so
+				enter it soon.
+			}
+		}
+		<form
+			id="otp-form"
+			hx-post="/api/service/auth/verify-otp"
+		>
+			@card.Content() {
+				@field.Field(field.Props{Class: "w-fit"}) {
+					@field.Label(field.LabelProps{For: "otp-verification"}) {
+						Verification code
+					}
+					@inputotp.InputOTP(inputotp.Props{
+						ID:       "otp-verification",
+						Name:     "otp",
+						Pattern:  inputotp.RegexpOnlyDigits,
+						Required: true,
+					}) {
+						@inputotp.Group() {
+							@inputotp.Slot(inputotp.SlotProps{Index: 0})
+							@inputotp.Slot(inputotp.SlotProps{Index: 1})
+							@inputotp.Slot(inputotp.SlotProps{Index: 2})
+						}
+						@inputotp.Separator()
+						@inputotp.Group() {
+							@inputotp.Slot(inputotp.SlotProps{Index: 3})
+							@inputotp.Slot(inputotp.SlotProps{Index: 4})
+							@inputotp.Slot(inputotp.SlotProps{Index: 5})
+						}
+					}
+				}
+			}
+			@card.Footer(card.FooterProps{Class: "flex-col gap-2 py-7"}) {
+				@button.Button(button.Props{
+					Type:       button.TypeSubmit,
+					Class:      "w-full",
+					Attributes: templ.Attributes{"id": "otp-submit"},
+				}) {
+					Verify
+				}
+			}
+		</form>
+	}
+	<script nonce={ templ.GetNonce(ctx) }>
+		(function () {
+			var form = document.getElementById("otp-form-form");
+			if (!form) return;
+
+			var fields = form.querySelectorAll("input, button");
+			var loadingToastId = null;
+
+			function setDisabled(disabled) {
+				fields.forEach(function (el) {
+					el.disabled = disabled;
+				});
+			}
+
+			form.addEventListener("htmx:beforeRequest", function () {
+				setDisabled(true);
+				loadingToastId = window.tui.toast.add({
+					type: "loading",
+					title: "Verifying code\u2026",
+				});
+			});
+
+			form.addEventListener("htmx:afterRequest", function (evt) {
+				if (loadingToastId) {
+					window.tui.toast.close(loadingToastId);
+					loadingToastId = null;
+				}
+
+				if (!evt.detail.successful) {
+					let message = "Something went wrong. Please try again.";
+					try {
+						var body = JSON.parse(evt.detail.xhr.responseText);
+						if (body && body.message) message = body.message;
+					} catch (e) {
+						// Non-JSON error body - fall back to the default message.
+					}
+
+					window.tui.toast.add({
+						type: "error",
+						title: "Verification failed",
+						description: message,
+					});
+					setDisabled(false);
+				}
+			});
+		})();
+	</script>
+}

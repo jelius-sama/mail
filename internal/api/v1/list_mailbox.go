@@ -4,6 +4,7 @@ import (
     "encoding/json"
     "fmt"
     "net/http"
+    "strconv"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
     "git.jelius.dev/jelius-sama/mail/internal/config"
@@ -20,7 +21,13 @@ type Mailbox struct {
 }
 
 func ListMailboxes(w http.ResponseWriter, r *http.Request) {
-    account, exists := config.AppConfig.Account[r.PathValue("account_id")]
+    var accID, err = strconv.Atoi(r.PathValue("account_id"))
+    if err != nil {
+        inexistentAccount(w)
+        return
+    }
+
+    account, exists := config.AppConfig.Account[accID]
     if !exists {
         inexistentAccount(w)
         return
@@ -33,7 +40,7 @@ func ListMailboxes(w http.ResponseWriter, r *http.Request) {
     }
     defer client.Close()
 
-    if err := client.Login(account.Email, account.Password).Wait(); err != nil {
+    if err := client.Login(account.User.Address, account.Password).Wait(); err != nil {
         imapAuthErr(w, err)
         return
     }
