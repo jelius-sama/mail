@@ -20,7 +20,6 @@ type MessageSummary struct {
     Unread  bool   `json:"unread"`
 }
 
-// TODO: Better sanitasion of user inputs provided through query params
 func ListMessages(w http.ResponseWriter, r *http.Request) {
     var limit uint32
     if l, err := strconv.Atoi(r.URL.Query().Get("limit")); err != nil || l == 0 {
@@ -85,13 +84,24 @@ func ListMessages(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    var start = skip + 1
-    // Calculate sequence set (newest first). E.g., 238:287
-    if totalMessages > uint32(limit) {
-        start = totalMessages - uint32(limit) + 1
+    // If we skip more messages than exist, return empty
+    if skip >= totalMessages {
+        w.Header().Set("Content-Type", "application/json")
+        json.NewEncoder(w).Encode([]MessageSummary{})
+        return
     }
+
+    // The end of our window is the newest message minus the skipped amount
+    var end = totalMessages - skip
+
+    // The start of our window is the end minus limit (bounded to 1 so it doesn't underflow)
+    var start uint32 = 1
+    if end > uint32(limit) {
+        start = end - uint32(limit) + 1
+    }
+
     var seqSet imap.SeqSet
-    seqSet.AddRange(uint32(start), totalMessages)
+    seqSet.AddRange(start, end)
 
     // Fetch Envelope, UID, and Flags
     var fetchOptions = &imap.FetchOptions{

@@ -5,6 +5,7 @@ import (
     "os"
 
     v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
+    "git.jelius.dev/jelius-sama/mail/internal/service/auth"
     "git.jelius.dev/jelius-sama/mail/template/page"
     "git.jelius.dev/jelius-sama/mail/template/page/home"
     "git.jelius.dev/jelius-sama/mail/template/page/notfound"
@@ -69,6 +70,9 @@ func Router() *http.ServeMux {
     mux.HandleFunc("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/flags", v1.UpdateFlags)
     mux.HandleFunc("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/move", v1.MoveMessage)
     mux.HandleFunc("POST /api/v1/accounts/{account_id}/send", v1.SendMessage)
+
+    mux.HandleFunc("POST /api/service/auth/sign-in", auth.SingIn)
+    mux.HandleFunc("POST /api/service/auth/verify-otp", auth.VerifyOTP)
 
     return mux
 }

@@ -43,11 +43,13 @@ templ Page(c *page.PageContext) {
 	if !c.IsPartial || c.IsPartial && c.TargetPart == page.TPBoth {
 		@templ.Flush() {
 			@page.Wrapper(c, search, compose) {
-				<div hx-get="/" hx-trigger="load" hx-swap="outerHTML" class="flex flex-col gap-y-4 mb-4">
-					for range 20 {
-						@component.MailCardSkeleton()
-					}
-				</div>
+				<main>
+					<div hx-get="/" hx-trigger="load" hx-swap="outerHTML" class="flex flex-col gap-y-4 mb-4">
+						for range 20 {
+							@component.MailCardSkeleton()
+						}
+					</div>
+				</main>
 			}
 		}
 	}

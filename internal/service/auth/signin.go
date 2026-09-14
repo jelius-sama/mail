@@ -1,7 +1,6 @@
-package main
+package auth
 
 import (
-    "errors"
     "fmt"
     "net/http"
     "strings"
@@ -15,13 +14,32 @@ import (
 )
 
 var (
-    otpTTL       = 5 * time.Minute // how long a mailed OTP stays valid
-    authTokenTTL = 365 * 24 * time.Hour
+    OTPTTL         = 5 * time.Minute // how long a mailed OTP stays valid
+    AuthTokenTTL   = 365 * 24 * time.Hour
+    AuthCookieName = "auth_token"
 )
 
-// otpClaims is what gets signed into the stage-1 cookie right after a
+type Stage uint8
+
+const (
+    StageEmailPass Stage = iota
+    StageAuthenticated
+)
+
+func (s Stage) String() string {
+    switch s {
+    case StageAuthenticated:
+        return "stage-authenticated"
+    case StageEmailPass:
+        return "stage-email-pass"
+    default:
+        return "stage-unknown"
+    }
+}
+
+// OTPClaims is what gets signed into the stage-1 cookie right after a
 // correct password
-type otpClaims struct {
+type OTPClaims struct {
     // NOTE: Currenly account configure at index 0 in ini file is default
     // account, maybe use the email embedded in token as default?
     Email string `json:"email"`
@@ -29,9 +47,9 @@ type otpClaims struct {
     jwt.RegisteredClaims
 }
 
-// authClaims is what gets signed into the final, year-long auth cookie
+// AuthClaims is what gets signed into the final, year-long auth cookie
 // once the OTP has been verified.
-type authClaims struct {
+type AuthClaims struct {
     Email string `json:"email"`
     jwt.RegisteredClaims
 }
@@ -72,13 +90,13 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
     }
 
     var otp = util.GenerateOTP()
-    var claims = otpClaims{
+    var claims = OTPClaims{
         Email: email,
         OTP:   otp,
         RegisteredClaims: jwt.RegisteredClaims{
-            ExpiresAt: jwt.NewNumericDate(time.Now().Add(otpTTL)),
+            ExpiresAt: jwt.NewNumericDate(time.Now().Add(OTPTTL)),
             IssuedAt:  jwt.NewNumericDate(time.Now()),
-            Subject:   "otp-stage",
+            Subject:   StageEmailPass.String(),
         },
     }
 
@@ -92,7 +110,7 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    if err := util.SendMail(model.Mail{
+    if _, err := util.SendMail(model.Mail{
         From:    config.AppConfig.Server.NoReply,
         To:      config.AppConfig.Account[0].User, // NOTE: Line 25-26
         Subject: "Your auth token",
@@ -111,20 +129,20 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
     }
 
     http.SetCookie(w, &http.Cookie{
-        Name:     "auth_token",
+        Name:     AuthCookieName,
         Value:    signed,
         Path:     "/",
         HttpOnly: true,
         Secure:   true,
         SameSite: http.SameSiteStrictMode,
-        MaxAge:   int(otpTTL.Seconds()),
+        MaxAge:   int(OTPTTL.Seconds()),
     })
 
     w.WriteHeader(http.StatusNoContent)
 }
 
 func VerifyOTP(w http.ResponseWriter, r *http.Request) {
-    var cookie, err = r.Cookie("auth_token")
+    var cookie, err = r.Cookie(AuthCookieName)
     if err != nil {
         api.Error(w, config.ErrorResponse{
             Code:    http.StatusBadRequest,
@@ -134,50 +152,32 @@ func VerifyOTP(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    var claims = &otpClaims{}
-    var parseJWT = func(c jwt.Claims) (*jwt.Token, error) {
-        var p, err = jwt.ParseWithClaims(cookie.Value, c, func(t *jwt.Token) (any, error) {
-            if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-                return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
-            }
-            return config.AppConfig.Server.JWTToken, nil
-        })
+    var claims = &OTPClaims{}
+    var parsed, jwtParseErr = jwt.ParseWithClaims(cookie.Value, claims, func(t *jwt.Token) (any, error) {
+        if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+            return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+        }
+        return config.AppConfig.Server.JWTToken, nil
+    })
 
-        return p, err
+    if jwtParseErr != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusUnauthorized,
+            Message: "Malformed or mismatched token schema structure",
+            Error:   nil,
+        })
+        return
     }
 
-    // parse jwt token assuming it is from auth stage
-    var parsed, jwtParseErr = parseJWT(claims)
-    if jwtParseErr != nil {
-        // if error is of type invalid type
-        if errors.Is(jwtParseErr, jwt.ErrInvalidType) {
-            // see if it's actually an auth token
-            var _, err = parseJWT(new(authClaims{}))
-            if err == nil {
-                api.Error(w, config.ErrorResponse{
-                    Code:    http.StatusBadRequest,
-                    Message: "Bad attempt to re-authenticate",
-                    Error:   nil,
-                })
-                return
-            }
-
-            // if not then it is malformed jwt token
+    if subject, err := claims.GetSubject(); true {
+        if subject != StageEmailPass.String() || err != nil {
             api.Error(w, config.ErrorResponse{
-                Code:    http.StatusUnauthorized,
-                Message: "Malformed or mismatched token schema structure",
+                Code:    http.StatusForbidden,
+                Message: "Bad request",
                 Error:   nil,
             })
             return
         }
-
-        // if none of the above then something unexpected
-        api.Error(w, config.ErrorResponse{
-            Code:    http.StatusInternalServerError,
-            Message: "Something went wrong",
-            Error:   jwtParseErr, // logs error to server console
-        })
-        return
     }
 
     // if our initial assumption was correct but token has expired
@@ -208,12 +208,12 @@ func VerifyOTP(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    var token = jwt.NewWithClaims(jwt.SigningMethodHS256, authClaims{
+    var token = jwt.NewWithClaims(jwt.SigningMethodHS512, AuthClaims{
         Email: claims.Email,
         RegisteredClaims: jwt.RegisteredClaims{
-            ExpiresAt: jwt.NewNumericDate(time.Now().Add(authTokenTTL)),
+            ExpiresAt: jwt.NewNumericDate(time.Now().Add(AuthTokenTTL)),
             IssuedAt:  jwt.NewNumericDate(time.Now()),
-            Subject:   "auth",
+            Subject:   StageAuthenticated.String(),
         },
     })
 
@@ -228,13 +228,13 @@ func VerifyOTP(w http.ResponseWriter, r *http.Request) {
     }
 
     http.SetCookie(w, &http.Cookie{
-        Name:     "auth_token",
+        Name:     AuthCookieName,
         Value:    signed,
         Path:     "/",
         HttpOnly: true,
         Secure:   true,
         SameSite: http.SameSiteStrictMode,
-        MaxAge:   int(authTokenTTL.Seconds()),
+        MaxAge:   int(AuthTokenTTL.Seconds()),
     })
 
     w.WriteHeader(http.StatusOK)
