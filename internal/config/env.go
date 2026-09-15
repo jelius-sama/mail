@@ -73,3 +73,7 @@ func InitEnv[V []Env | Env](x V) {
     }
 }
 
+const (
+    MiddlewareContextIdent = "is_authenticated"
+)
+

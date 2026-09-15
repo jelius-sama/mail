@@ -19,7 +19,11 @@ templ Wrapper(c *PageContext, headerElements ...func() templ.Component) {
 		}
 	} else {
 		@layout.Base(c.Metadata) {
-			@layout.SidebarHeader(headerElements...) {
+			if c.Metadata.UserSignedIn {
+				@layout.SidebarHeader(headerElements...) {
+					{ children... }
+				}
+			} else {
 				{ children... }
 			}
 		}

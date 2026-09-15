@@ -1,6 +1,7 @@
 package middleware
 
 import (
+    "context"
     "fmt"
     "net/http"
     "strings"
@@ -110,7 +111,7 @@ func RequireAuth(next http.Handler) http.Handler {
         }
 
         // Hand over to the protected route
-        next.ServeHTTP(w, r)
+        next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), config.MiddlewareContextIdent, true)))
     })
 }
 

@@ -3,12 +3,13 @@ package main
 import (
     "net/http"
     "os"
+    "strings"
 
     v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
     "git.jelius.dev/jelius-sama/mail/internal/middleware"
     "git.jelius.dev/jelius-sama/mail/internal/service/auth"
     "git.jelius.dev/jelius-sama/mail/template/page"
-    "git.jelius.dev/jelius-sama/mail/template/page/home"
+    "git.jelius.dev/jelius-sama/mail/template/page/mailbox"
     "git.jelius.dev/jelius-sama/mail/template/page/notfound"
     "git.jelius.dev/jelius-sama/mail/template/page/profile"
     "git.jelius.dev/jelius-sama/mail/template/page/signin"
@@ -32,7 +33,19 @@ func Router() *http.ServeMux {
 
         var page page.PageContext = page.PageContext{}
         page.DetermineRenderMode(r)
-        templ.Handler(home.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
+        page.Metadata.Mailbox = new("INBOX")
+
+        templ.Handler(mailbox.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
+    })))
+
+    mux.Handle("GET /mailbox/{mailbox}", middleware.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        var page page.PageContext = page.PageContext{}
+        page.DetermineRenderMode(r)
+
+        var box = strings.Title(r.PathValue("mailbox"))
+        page.Metadata.Mailbox = &box
+
+        templ.Handler(mailbox.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
     })))
 
     // Wrapped Profile
@@ -42,11 +55,11 @@ func Router() *http.ServeMux {
         templ.Handler(profile.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
     })))
 
-    mux.HandleFunc("GET /sign-in", func(w http.ResponseWriter, r *http.Request) {
+    mux.Handle("GET /sign-in", middleware.NotRequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         var page page.PageContext = page.PageContext{}
         page.DetermineRenderMode(r)
         templ.Handler(signin.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
-    })
+    })))
 
     assetHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
         if os.Getenv("GO_ENV") != "production" {
@@ -60,7 +73,7 @@ func Router() *http.ServeMux {
     mux.Handle("GET /assets/", http.StripPrefix("/assets/", assetHandler))
 
     // The component JS bundle (hashed name plus the shadcn-templ.js alias).
-    mux.Handle("GET /component/{bundle}", component.ScriptsHandler())
+    mux.Handle("GET /component/{bundle}", primitive.ScriptsHandler())
 
     // TODO: Fix this multiplexer quirk
     // ❯ curl -I http://localhost:5000/api/v1/accounts/1/mailboxes/
@@ -73,6 +86,7 @@ func Router() *http.ServeMux {
     // Date: Mon, 07 Sep 2026 18:24:16 GMT
 
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes", middleware.RequireAuth(http.HandlerFunc(v1.ListMailboxes)))
+    // mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes", http.HandlerFunc(v1.ListMailboxes))
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages", middleware.RequireAuth(http.HandlerFunc(v1.ListMessages)))
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/read", middleware.RequireAuth(http.HandlerFunc(v1.ReadMessage)))
     // TODO: Test these API endpoints, the above ones are tested
@@ -80,8 +94,8 @@ func Router() *http.ServeMux {
     mux.Handle("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/move", middleware.RequireAuth(http.HandlerFunc(v1.MoveMessage)))
     mux.Handle("POST /api/v1/accounts/{account_id}/send", middleware.RequireAuth(http.HandlerFunc(v1.SendMessage)))
 
-    mux.HandleFunc("POST /api/service/auth/sign-in", auth.SingIn)
-    mux.HandleFunc("POST /api/service/auth/verify-otp", auth.VerifyOTP)
+    mux.Handle("POST /api/service/auth/sign-in", middleware.NotRequireAuth(http.HandlerFunc(auth.SingIn)))
+    mux.Handle("POST /api/service/auth/verify-otp", middleware.NotRequireAuth(http.HandlerFunc(auth.VerifyOTP)))
 
     return mux
 }
