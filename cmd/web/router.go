@@ -3,6 +3,7 @@ package main
 import (
     "net/http"
     "os"
+    "strings"
 
     v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
     "git.jelius.dev/jelius-sama/mail/internal/middleware"
@@ -41,7 +42,7 @@ func Router() *http.ServeMux {
         var page page.PageContext = page.PageContext{}
         page.DetermineRenderMode(r)
 
-        var box = r.PathValue("mailbox")
+        var box = strings.Title(r.PathValue("mailbox"))
         page.Metadata.Mailbox = &box
 
         templ.Handler(mailbox.Page(&page), templ.WithStreaming()).ServeHTTP(w, r)
@@ -85,6 +86,7 @@ func Router() *http.ServeMux {
     // Date: Mon, 07 Sep 2026 18:24:16 GMT
 
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes", middleware.RequireAuth(http.HandlerFunc(v1.ListMailboxes)))
+    // mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes", http.HandlerFunc(v1.ListMailboxes))
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages", middleware.RequireAuth(http.HandlerFunc(v1.ListMessages)))
     mux.Handle("GET /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/read", middleware.RequireAuth(http.HandlerFunc(v1.ReadMessage)))
     // TODO: Test these API endpoints, the above ones are tested

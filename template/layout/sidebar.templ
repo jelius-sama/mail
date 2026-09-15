@@ -23,8 +23,10 @@ type SidebarItem struct {
 
 var sidebarMailboxItems = []SidebarItem{
 	{Name: "Inbox", URL: "/", Icon: icon.Inbox, Attributes: link.GetLinkAttr("/")},
-	// TODO: Make API call to get these
-	{Name: "Starred", URL: "/mailbox/starred", Icon: icon.Star, Attributes: link.GetLinkAttr("/mailbox/starred")},
+	{Name: "Sent", URL: "/mailbox/sent", Icon: icon.Send, Attributes: link.GetLinkAttr("/mailbox/sent")},
+	{Name: "Archive", URL: "/mailbox/archive", Icon: icon.Archive, Attributes: link.GetLinkAttr("/mailbox/archive")},
+	{Name: "Junk", URL: "/mailbox/junk", Icon: icon.ArchiveX, Attributes: link.GetLinkAttr("/mailbox/junk")},
+	{Name: "Drafts", URL: "/mailbox/drafts", Icon: icon.PencilLine, Attributes: link.GetLinkAttr("/mailbox/drafts")},
 	{Name: "Trash", URL: "/mailbox/trash", Icon: icon.Trash2, Attributes: link.GetLinkAttr("/mailbox/trash")},
 }
 
@@ -122,7 +124,7 @@ templ sidebarNavUser() {
 						}) {
 							@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
 								@avatar.Image(avatar.ImageProps{Attributes: templ.Attributes{
-									":src": "`" + config.EVAssetCDNHostname.Get().Value + "/avatar/user/${currentUser.index}`",
+									":src": "`" + config.EVAssetCDNHostname.Get().Value + "/mail/img/avatar/${currentUser.index}.jpg`",
 									":alt": "currentUser.Name",
 								}})
 								@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
@@ -172,7 +174,7 @@ templ sidebarNavUser() {
 									<div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
 										@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
 											@avatar.Image(avatar.ImageProps{Attributes: templ.Attributes{
-												":src": "`" + config.EVAssetCDNHostname.Get().Value + "/avatar/user/${currentUser.index}`",
+												":src": "`" + config.EVAssetCDNHostname.Get().Value + "/mail/img/avatar/${currentUser.index}.jpg`",
 												":alt": "currentUser.Name",
 											}})
 											@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
