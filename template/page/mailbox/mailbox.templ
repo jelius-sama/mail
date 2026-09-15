@@ -45,35 +45,66 @@ templ Page(c *page.PageContext) {
 	}
 }
 
-const resTok = "const res = await fetch(`/api/v1/accounts/${currentUser.index}/mailboxes/%s/messages`);"
+// Updated resTok to include limit and dynamic skip parameters
+const resTok = "const res = await fetch(`/api/v1/accounts/${currentUser.index}/mailboxes/%s/messages?limit=25&skip=${this.skip}`);"
 
 func getXData(mailbox string) string {
 	return fmt.Sprintf(`{
 		loading: true,
+		loadingMore: false,
+		hasMore: true,
+		skip: 0,
 		messages: [],
-		async fetchMessages() {
+		
+		// fetchMessages handles both the initial load (isLoadMore = false) 
+		// and the pagination (isLoadMore = true)
+		async fetchMessages(isLoadMore = false) {
+			if (isLoadMore) {
+				if (!this.hasMore || this.loadingMore) return;
+				this.loadingMore = true;
+			} else {
+				this.loading = true;
+				this.skip = 0;
+				this.hasMore = true;
+			}
+
 			try {
 				// Retrieve and parse user from localStorage
 				const stored = localStorage.getItem('currentMailboxUser');
-				if (!stored) {
-					return;
-				}
+				if (!stored) return;
 
 				const currentUser = JSON.parse(stored);
 				// If index doesn't exist, exit early
-				if (!currentUser || currentUser.index === undefined || currentUser.index === null) {
-					return;
-				}
+				if (!currentUser || currentUser.index === undefined || currentUser.index === null) return;
 
 				// Inject the real user index into the API path
 				`+resTok+`
+				
 				if (res.ok) {
-					this.messages = await res.json();
+					const data = await res.json() || [];
+					
+					if (isLoadMore) {
+						this.messages.push(...data);
+					} else {
+						this.messages = data;
+					}
+
+					// If we get fewer than 25 items back, we've hit the end of the mailbox
+					if (data.length < 25) {
+						this.hasMore = false;
+					}
+
+					// Increment skip for the next request
+					this.skip += 25;
 				}
 			} catch (e) {
 				console.error('Failed to fetch messages', e);
 			} finally {
-				this.loading = false;
+				if (isLoadMore) {
+					this.loadingMore = false;
+				} else {
+					this.loading = false;
+				}
 			}
 		}
 	}`, mailbox)
@@ -82,9 +113,9 @@ func getXData(mailbox string) string {
 templ MailLayout(mailbox string) {
 	<section
 		x-data={ getXData(mailbox) }
-		x-init="fetchMessages()"
+		x-init="fetchMessages(false)"
 	>
-		<!-- Loading State -->
+		<!-- Initial Loading State -->
 		<template x-if="loading">
 			<div class="flex flex-col gap-y-4 mb-4">
 				for range 20 {
@@ -102,6 +133,24 @@ templ MailLayout(mailbox string) {
 				<template x-if="messages.length === 0">
 					<div class="text-center text-gray-500 py-8">
 						No messages found.
+					</div>
+				</template>
+				<!-- Scroll-to-Load Sentinel / Observer -->
+				<!-- This div watches for when it enters the viewport to trigger fetchMessages(true) -->
+				<template x-if="messages.length > 0 && hasMore">
+					<div
+						class="py-4 flex justify-center items-center"
+						x-init="
+							const observer = new IntersectionObserver((entries) => {
+								if (entries[0].isIntersecting) {
+									fetchMessages(true);
+								}
+							}, { rootMargin: '100px' });
+							observer.observe($el);
+						"
+					>
+						<!-- Loading more indicator (TODO: can be replaced with a spinner) -->
+						<span x-show="loadingMore" class="text-sm text-muted-foreground">Loading older messages...</span>
 					</div>
 				</template>
 			</div>
