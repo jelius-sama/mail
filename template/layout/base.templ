@@ -1,6 +1,8 @@
 package layout
 
 import (
+	"git.jelius.dev/jelius-sama/mail/internal/config"
+	"git.jelius.dev/jelius-sama/mail/internal/model"
 	"git.jelius.dev/jelius-sama/mail/template/primitive"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/loading"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/toast"
@@ -8,19 +10,64 @@ import (
 
 var baseScript = templ.NewOnceHandle()
 
+// script block to initialize the runtime window state and handle local storage safety rules
+
+script InitAccountContext(accounts map[int]model.MailUser) {
+	window.Accounts = accounts;
+
+	const enforceDefaultAccount = () => {
+		const current = localStorage.getItem('currentMailboxUser');
+		
+		if (!current) {
+			const defaultUser = window.Accounts[0] || window.Accounts["0"];
+			if (defaultUser) {
+				const payload = {
+					...defaultUser,
+					index: 0
+				};
+				localStorage.setItem('currentMailboxUser', JSON.stringify(payload));
+				window.dispatchEvent(new Event('storage'));
+			}
+		}
+	};
+
+	enforceDefaultAccount();
+
+	// Browser don't have an event listener to listen for deletion so we poll for deletions every 500ms
+	setInterval(enforceDefaultAccount, 500);
+
+	// However browser do listen for cross-tab changes, it makes absolutely no fucking sense
+	window.addEventListener('storage', (event) => {
+		if (!event.key || event.key === 'currentMailboxUser') {
+			enforceDefaultAccount();
+		}
+	});
+}
+
+func getAccountUsers(accounts map[int]config.Account) map[int]model.MailUser {
+	users := make(map[int]model.MailUser)
+	for id, account := range accounts {
+		users[id] = account.User
+	}
+	return users
+}
+
 templ Base(metadata *Metadata) {
 	<!DOCTYPE html>
 	<html lang="en" class="dark">
 		@Head(metadata)
 		<body hx-ext="head-support" class="style-luma">
-			@AppSidebar() {
+			if metadata != nil && metadata.UserSignedIn {
+				@InitAccountContext(getAccountUsers(config.AppConfig.Account))
+			}
+			@AppSidebar(metadata) {
 				{ children... }
 			}
 			@baseScript.Once() {
 				@HTMXScript()
 				@HTMXHeadSupport()
 				@loading.PageLoadBar()
-				@component.Scripts()
+				@primitive.Scripts()
 			}
 			@toast.Toaster()
 		</body>

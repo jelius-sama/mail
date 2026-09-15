@@ -3,18 +3,16 @@ package layout
 import (
 	"fmt"
 	"git.jelius.dev/jelius-sama/mail/internal/config"
+	"git.jelius.dev/jelius-sama/mail/internal/model"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/avatar"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/badge"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/dropdownmenu"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/link"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/popover"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/sidebar"
 )
-
-type SidebarUserAcount struct {
-	Name   string
-	Email  string
-	Avatar string
-}
 
 type SidebarItem struct {
 	Name       string
@@ -23,16 +21,11 @@ type SidebarItem struct {
 	Attributes templ.Attributes
 }
 
-var user = SidebarUserAcount{
-	Name:   "Jelius Bty",
-	Email:  "contact@jelius.dev",
-	Avatar: "https://github.com/jelius-sama.png",
-}
-
 var sidebarMailboxItems = []SidebarItem{
 	{Name: "Inbox", URL: "/", Icon: icon.Inbox, Attributes: link.GetLinkAttr("/")},
-	{Name: "Starred", URL: "/starred", Icon: icon.Star, Attributes: link.GetLinkAttr("/starred")},
-	{Name: "Trash", URL: "/trash", Icon: icon.Trash2, Attributes: link.GetLinkAttr("/trash")},
+	// TODO: Make API call to get these
+	{Name: "Starred", URL: "/mailbox/starred", Icon: icon.Star, Attributes: link.GetLinkAttr("/mailbox/starred")},
+	{Name: "Trash", URL: "/mailbox/trash", Icon: icon.Trash2, Attributes: link.GetLinkAttr("/mailbox/trash")},
 }
 
 var sidebarNavItems = map[int]struct {
@@ -85,27 +78,65 @@ templ SidebarHeader(headerElements ...func() templ.Component) {
 	}
 }
 
+script switchAccount(user model.MailUser, userIndex int) {
+	const payload = {
+		...user,
+		index: userIndex
+	};
+
+	localStorage.setItem('currentMailboxUser', JSON.stringify(payload));
+	window.location.reload();
+}
+
 templ sidebarNavUser() {
 	@sidebar.Menu() {
 		@sidebar.MenuItem() {
 			@dropdownmenu.DropdownMenu() {
-				@sidebar.MenuButton(sidebar.MenuButtonProps{
-					Size:       sidebar.MenuButtonSizeLg,
-					Class:      "data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground",
-					Attributes: dropdownmenu.Trigger(ctx),
-				}) {
-					@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
-						@avatar.Image(avatar.ImageProps{Src: user.Avatar, Alt: user.Name})
-						@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
-							AA
+				<div
+					x-data="{ 
+						currentUser: null,
+						init() {
+							const stored = localStorage.getItem('currentMailboxUser');
+							this.currentUser = stored ? JSON.parse(stored) : null;
+        
+							// Listen for storage changes
+							window.addEventListener('storage', () => {
+								const updated = localStorage.getItem('currentMailboxUser');
+								this.currentUser = updated ? JSON.parse(updated) : null;
+							});
+        
+							// Listen for custom dispatch events (from your polling)
+							window.addEventListener('accountContextUpdated', () => {
+								const updated = localStorage.getItem('currentMailboxUser');
+								this.currentUser = updated ? JSON.parse(updated) : null;
+							});
 						}
-					}
-					<div class="grid flex-1 text-left text-sm leading-tight">
-						<span class="truncate font-medium">{ user.Name }</span>
-						<span class="truncate text-xs">{ user.Email }</span>
-					</div>
-					@icon.ChevronsUpDown(icon.Props{Class: "ml-auto size-4"})
-				}
+					}"
+					x-cloak
+				>
+					<template x-if="currentUser">
+						@sidebar.MenuButton(sidebar.MenuButtonProps{
+							Size:       sidebar.MenuButtonSizeLg,
+							Class:      "data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground",
+							Attributes: dropdownmenu.Trigger(ctx),
+						}) {
+							@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
+								@avatar.Image(avatar.ImageProps{Attributes: templ.Attributes{
+									":src": "`" + config.EVAssetCDNHostname.Get().Value + "/avatar/user/${currentUser.index}`",
+									":alt": "currentUser.Name",
+								}})
+								@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
+									AA
+								}
+							}
+							<div class="grid flex-1 text-left text-sm leading-tight">
+								<span class="truncate font-medium" x-text="currentUser.Name"></span>
+								<span class="truncate text-xs" x-text="currentUser.Address"></span>
+							</div>
+							@icon.ChevronsUpDown(icon.Props{Class: "ml-auto size-4"})
+						}
+					</template>
+				</div>
 				@dropdownmenu.Content(dropdownmenu.ContentProps{
 					Class:      "min-w-56 rounded-lg",
 					Side:       dropdownmenu.SideRight,
@@ -113,27 +144,93 @@ templ sidebarNavUser() {
 					MobileSide: dropdownmenu.SideBottom,
 					SideOffset: 4,
 				}) {
-					@dropdownmenu.Group() {
-						@dropdownmenu.Label(dropdownmenu.LabelProps{Class: "p-0 font-normal"}) {
-							<div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-								@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
-									@avatar.Image(avatar.ImageProps{Src: fmt.Sprintf("%s%s", config.EVAssetCDNHostname.Get().Value, user.Avatar), Alt: user.Name})
-									@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
-										AA
-									}
+					<div
+						x-data="{ 
+							currentUser: null,
+							init() {
+								const stored = localStorage.getItem('currentMailboxUser');
+								this.currentUser = stored ? JSON.parse(stored) : null;
+        
+								// Listen for storage changes
+								window.addEventListener('storage', () => {
+									const updated = localStorage.getItem('currentMailboxUser');
+									this.currentUser = updated ? JSON.parse(updated) : null;
+								});
+        
+								// Listen for custom dispatch events
+								window.addEventListener('accountContextUpdated', () => {
+									const updated = localStorage.getItem('currentMailboxUser');
+									this.currentUser = updated ? JSON.parse(updated) : null;
+								});
+							}
+						}"
+						x-cloak
+					>
+						<template x-if="currentUser">
+							@dropdownmenu.Group() {
+								@dropdownmenu.Label(dropdownmenu.LabelProps{Class: "p-0 font-normal"}) {
+									<div class="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+										@avatar.Avatar(avatar.Props{Class: "h-8 w-8 rounded-lg"}) {
+											@avatar.Image(avatar.ImageProps{Attributes: templ.Attributes{
+												":src": "`" + config.EVAssetCDNHostname.Get().Value + "/avatar/user/${currentUser.index}`",
+												":alt": "currentUser.Name",
+											}})
+											@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
+												AA
+											}
+										}
+										<div class="grid flex-1 text-left text-sm leading-tight">
+											<span class="truncate font-medium" x-text="currentUser.Name"></span>
+											<span class="truncate text-xs" x-text="currentUser.Address"></span>
+										</div>
+									</div>
 								}
-								<div class="grid flex-1 text-left text-sm leading-tight">
-									<span class="truncate font-medium">{ user.Name }</span>
-									<span class="truncate text-xs">{ user.Email }</span>
-								</div>
-							</div>
-						}
-					}
+							}
+						</template>
+					</div>
 					@dropdownmenu.Separator()
 					@dropdownmenu.Group() {
-						@dropdownmenu.Item() {
-							@icon.Users()
-							Switch user
+						@popover.Popover() {
+							<script>
+								document.addEventListener('dropdownmenu-open-change', (e) => {
+									if (e.detail.open) return; // only care about closing
+									const trigger = e.target.querySelector('[data-tui-popover-trigger]');
+									if (trigger) window.tui.popover.closeNearest(trigger);
+								});
+							</script>
+							@dropdownmenu.Item(dropdownmenu.ItemProps{DisableCloseOnClick: true, Attributes: popover.Trigger(ctx)}) {
+								@icon.Users()
+								Switch user
+								@popover.Content() {
+									@popover.Header() {
+										@popover.Title() {
+											Select account
+										}
+									}
+									for i, acc := range config.AppConfig.Account {
+										@button.Button(button.Props{
+											Variant: button.VariantOutline,
+											Class:   "w-full justify-between gap-3",
+											OnClick: switchAccount(acc.User, i),
+										}) {
+											<span class="flex items-center gap-2 min-w-0 flex-1">
+												<span class="flex-shrink-0 w-5 h-5 flex items-center justify-center">
+													@icon.User()
+												</span>
+												<span class="truncate text-left max-w-[180px] flex-1">
+													{ acc.User.Address }
+												</span>
+											</span>
+											<span class="relative flex-shrink-0 p-1">
+												@icon.Bell()
+												@badge.Badge(badge.Props{Class: "absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"}) {
+													1
+												}
+											</span>
+										}
+									}
+								}
+							}
 						}
 						@dropdownmenu.Item(dropdownmenu.ItemProps{Attributes: link.GetLinkAttr("/account"), Href: "/account"}) {
 							@icon.User()
@@ -153,54 +250,38 @@ templ sidebarNavUser() {
 	}
 }
 
-templ AppSidebar() {
-	@sidebar.Provider() {
-		@sidebar.Sidebar(sidebar.Props{Collapsible: sidebar.CollapsibleIcon}) {
-			@sidebar.Header() {
-				@sidebar.MenuButton(sidebar.MenuButtonProps{
-					Attributes: link.GetLinkAttr("/"),
-					Size:       sidebar.MenuButtonSizeLg,
-					Class:      "data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground",
-				}) {
-					@avatar.Avatar(avatar.Props{Class: "h-8 w-8 after:border-none after:border-transparent"}) {
-						@avatar.Image(avatar.ImageProps{Src: fmt.Sprintf("%s/assets/img/logo.jpeg", config.EVAssetCDNHostname.Get().Value), Alt: "mail-logo", Class: "rounded-sm"})
-						@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
-							PX
+templ AppSidebar(metadata *Metadata) {
+	if metadata != nil && metadata.UserSignedIn {
+		@sidebar.Provider() {
+			@sidebar.Sidebar(sidebar.Props{Collapsible: sidebar.CollapsibleIcon}) {
+				@sidebar.Header() {
+					@sidebar.MenuButton(sidebar.MenuButtonProps{
+						Attributes: link.GetLinkAttr("/"),
+						Size:       sidebar.MenuButtonSizeLg,
+						Class:      "data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground",
+					}) {
+						@avatar.Avatar(avatar.Props{Class: "h-8 w-8 after:border-none after:border-transparent"}) {
+							@avatar.Image(avatar.ImageProps{Src: fmt.Sprintf("%s/assets/img/logo.jpeg", config.EVAssetCDNHostname.Get().Value), Alt: "mail-logo", Class: "rounded-sm"})
+							@avatar.Fallback(avatar.FallbackProps{Class: "rounded-lg"}) {
+								PX
+							}
 						}
+						<div class="grid flex-1 text-left text-sm leading-tight">
+							<span class="truncate font-medium">Mail</span>
+						</div>
 					}
-					<div class="grid flex-1 text-left text-sm leading-tight">
-						<span class="truncate font-medium">Mail</span>
-					</div>
 				}
+				@sidebar.Content() {
+					@sidebarItems()
+				}
+				@sidebar.Footer() {
+					@sidebarNavUser()
+				}
+				@sidebar.Rail()
 			}
-			@sidebar.Content() {
-				@sidebarItems()
-			}
-			@sidebar.Footer() {
-				@sidebarNavUser()
-			}
-			@sidebar.Rail()
+			{ children... }
 		}
+	} else {
 		{ children... }
 	}
-	<script nonce={ templ.GetNonce(ctx) }>
-		(() => {
-			// Keep the selected team details in sync.
-			document.addEventListener("click", (e) => {
-				if (!(e.target instanceof Element)) return;
-				const item = e.target.closest("#sidebar-demo-team-menu [data-team-index]");
-				if (!item) return;
-				const i = item.getAttribute("data-team-index");
-				const name = item.textContent.trim().replace(/⌘\d$/, "").trim();
-				const plan = ["Enterprise", "Startup", "Free"][parseInt(i, 10)];
-				document.querySelectorAll("[data-team-logo]").forEach((logo) => {
-					logo.classList.toggle("hidden", logo.getAttribute("data-team-logo") !== i);
-				});
-				const nameEl = document.querySelector("[data-team-name]");
-				const planEl = document.querySelector("[data-team-plan]");
-				if (nameEl) nameEl.textContent = name;
-				if (planEl) planEl.textContent = plan;
-			});
-		})();
-	</script>
 }

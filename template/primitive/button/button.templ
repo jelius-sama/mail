@@ -36,6 +36,7 @@ type Props struct {
 	ID         string
 	Class      string
 	Attributes templ.Attributes
+	OnClick    templ.ComponentScript
 	Variant    Variant
 	Size       Size
 	Href       string
@@ -76,6 +77,7 @@ templ Button(props ...Props) {
 				data-slot="button"
 			}
 			class={ util.CN(baseClasses, p.variantClasses(), p.sizeClasses(), p.Class) }
+			onClick={ p.OnClick }
 			{ p.Attributes... }
 		>
 			{ children... }
@@ -96,6 +98,7 @@ templ Button(props ...Props) {
 				form={ p.Form }
 			}
 			disabled?={ p.Disabled }
+			onClick={ p.OnClick }
 			{ p.Attributes... }
 		>
 			{ children... }

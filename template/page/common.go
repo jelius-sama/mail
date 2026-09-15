@@ -7,6 +7,7 @@ import (
     "net/http"
     "net/url"
 
+    "git.jelius.dev/jelius-sama/mail/internal/config"
     "git.jelius.dev/jelius-sama/mail/template/layout"
 )
 
@@ -53,6 +54,8 @@ func (tp TargetPart) Into(target string) TargetPart {
 }
 
 func (pc *PageContext) DetermineRenderMode(r *http.Request) {
+    pc.Metadata = new(layout.Metadata{})
+
     if r.Header.Get("HX-Request") == "true" {
         pc.IsPartial = true
 
@@ -64,6 +67,13 @@ func (pc *PageContext) DetermineRenderMode(r *http.Request) {
             pc.TargetPart = TPUndefined.Into(TPBody.String())
         }
         return
+    }
+
+    var isAuthenticated, ok = r.Context().Value(config.MiddlewareContextIdent).(bool)
+    if !ok || !isAuthenticated {
+        pc.Metadata.UserSignedIn = false
+    } else {
+        pc.Metadata.UserSignedIn = true
     }
 
     // Default to full page load
