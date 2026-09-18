@@ -48,6 +48,7 @@ func getXData(mailbox string, uid string) string {
 	}`, mailbox, uid)
 }
 
+// TODO: Add support for attachments viewing
 templ Page(c *page.PageContext, mailbox *string, uid *string) {
 	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
 		{{
