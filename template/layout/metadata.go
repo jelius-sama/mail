@@ -19,7 +19,6 @@ type MMeta struct {
 
 type Metadata struct {
     UserSignedIn bool
-    Mailbox      *string
     Path         string  `json:"path"`
     Title        string  `json:"title"`
     Description  string  `json:"description"`

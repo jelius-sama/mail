@@ -42,8 +42,8 @@ templ MailCardScript() {
 	</script>
 }
 
-templ MailCard() {
-	<a { link.GetLinkAttr("", link.TargetAlpine.String(), "'/read/' + %s", "mail.uid")... }>
+templ MailCard(mailbox string) {
+	<a { link.GetLinkAttr("", link.TargetAlpine.String(), "'/%s/read/' + %s", mailbox, "mail.uid")... }>
 		@card.Card(card.Props{Attributes: templ.Attributes{":class": "mail.unread ? '' : 'opacity-60'"}}) {
 			@card.Header() {
 				@card.Title(card.TitleProps{Class: "flex items-center justify-between w-full min-w-0 gap-2 text-sm sm:gap-4"}) {

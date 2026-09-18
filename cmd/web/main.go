@@ -66,9 +66,9 @@ func init() {
 }
 
 func main() {
-    logger.Info("Starting mail server version " + util.ParseInt64ToSemVer(config.AppConfig.Server.Version) + " on http://localhost" + Port)
-    if err := http.ListenAndServe(Port, Router()); err != nil {
-        logger.Error("Failed to start web server on http://localhost" + Port)
+    logger.Info("Starting mail server version " + util.ParseInt64ToSemVer(config.AppConfig.Server.Version) + " on http://localhost" + config.EVPort.Get().Value)
+    if err := http.ListenAndServe(config.EVPort.Get().Value, Router()); err != nil {
+        logger.Fatal("Failed to start web server on http://localhost" + config.EVPort.Get().Value)
     }
 }
 

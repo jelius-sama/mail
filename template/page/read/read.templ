@@ -1,0 +1,133 @@
+package read
+
+import (
+	"fmt"
+	"git.jelius.dev/jelius-sama/mail/template/layout"
+	"git.jelius.dev/jelius-sama/mail/template/page"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/avatar"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/skeleton"
+)
+
+templ mailActions() {
+	<div class="flex items-center gap-x-2 w-full justify-end">
+		@button.Button(button.Props{Variant: button.VariantOutline, Size: button.SizeIcon}) {
+			@icon.ReplyAll()
+		}
+		@button.Button(button.Props{Variant: button.VariantOutline, Size: button.SizeIcon}) {
+			@icon.Reply()
+		}
+		@button.Button(button.Props{Variant: button.VariantOutline, Size: button.SizeIcon}) {
+			@icon.Trash()
+		}
+	</div>
+}
+
+func getXData(mailbox string, uid string) string {
+	return fmt.Sprintf(`{
+		loading: true,
+		mail: null,
+		async fetchMail() {
+			try {
+				const stored = localStorage.getItem('currentMailboxUser');
+				if (!stored) return;
+				const currentUser = JSON.parse(stored);
+				if (!currentUser || currentUser.index === undefined || currentUser.index === null) return;
+
+				const res = await fetch('/api/v1/accounts/' + currentUser.index + '/mailboxes/%s/messages/%s/read');
+				if (res.ok) {
+					this.mail = await res.json();
+				}
+			} catch (e) {
+				console.error('Failed to fetch email contents', e);
+			} finally {
+				this.loading = false;
+			}
+		}
+	}`, mailbox, uid)
+}
+
+templ Page(c *page.PageContext, mailbox *string, uid *string) {
+	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
+		{{
+			if c.Metadata == nil {
+				c.Metadata = new(layout.Metadata{})
+			}
+			c.Metadata.Title = "Read"
+		}}
+	}
+	@templ.Flush() {
+		@page.Wrapper(c, mailActions) {
+			<div
+				class="flex flex-col h-full space-y-4"
+				x-data={ getXData(*mailbox, *uid) }
+				x-init="fetchMail()"
+			>
+				<!-- Loading State -->
+				<template x-if="loading">
+					<div class="space-y-6 mt-4">
+						<div class="space-y-2">
+							@skeleton.Skeleton(skeleton.Props{Class: "h-8 w-3/4"})
+						</div>
+						<div class="flex items-center gap-4">
+							@skeleton.Skeleton(skeleton.Props{Class: "h-10 w-10 rounded-full"})
+							<div class="space-y-2">
+								@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-48"})
+								@skeleton.Skeleton(skeleton.Props{Class: "h-3 w-32"})
+							</div>
+						</div>
+						<div class="space-y-4 pt-4 border-t mt-6">
+							@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-full"})
+							@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-full"})
+							@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-5/6"})
+							@skeleton.Skeleton(skeleton.Props{Class: "h-4 w-4/6"})
+						</div>
+					</div>
+				</template>
+				<!-- Loaded State -->
+				<template x-if="!loading && mail">
+					<div class="flex flex-col flex-1 overflow-hidden">
+						<!-- Email Header -->
+						<div class="mb-6 space-y-4">
+							<h1 class="text-2xl font-bold tracking-tight" x-text="mail.subject"></h1>
+							<div class="flex items-center gap-x-3">
+								<!-- Sender Avatar -->
+								@avatar.Avatar(avatar.Props{Class: "h-10 w-10"}) {
+									@avatar.Fallback(avatar.FallbackProps{Class: "bg-primary text-primary-foreground"}) {
+										<span x-text="(mail.from).charAt(0).toUpperCase()"></span>
+									}
+								}
+								<div class="grid gap-0.5">
+									<p class="text-sm font-medium leading-none" x-text="mail.from"></p>
+								</div>
+								<div class="ml-auto text-xs text-muted-foreground whitespace-nowrap" x-text="window.formatMailDate ? window.formatMailDate(mail.date) : new Date(mail.date).toLocaleString()"></div>
+							</div>
+						</div>
+						<!-- Email Body Content -->
+						<div class="flex-1 pt-6 border-t flex flex-col min-h-0">
+							<template x-if="mail.body && mail.body.html">
+								<iframe
+									class="w-full h-full border-0 bg-white rounded-b-md"
+									x-bind:srcdoc="mail.body.html"
+									sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin"
+								></iframe>
+							</template>
+							<template x-if="mail.body && !mail.body.html && mail.body.text">
+								<div class="whitespace-pre-wrap font-sans overflow-y-auto prose prose-sm dark:prose-invert max-w-none h-full" x-text="mail.body.text"></div>
+							</template>
+						</div>
+					</div>
+				</template>
+				<!-- Error/Not Found State -->
+				<template x-if="!loading && !mail">
+					<div class="flex flex-col items-center justify-center py-12 text-center">
+						@icon.CircleAlert(icon.Props{Class: "text-muted-foreground mb-4 opacity-50 size-24"})
+						<h2 class="text-lg font-semibold">Message not found</h2>
+						<p class="text-sm text-muted-foreground mt-2">The message you are looking for may have been deleted or moved.</p>
+					</div>
+				</template>
+			</div>
+		}
+	}
+}

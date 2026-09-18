@@ -3,9 +3,11 @@ package v1
 import (
     "bytes"
     "encoding/json"
+    "fmt"
     "io"
     "net/http"
     "strconv"
+    "time"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
     "git.jelius.dev/jelius-sama/mail/internal/config"
@@ -15,9 +17,15 @@ import (
 )
 
 type MessageDetail struct {
-    UID  uint32 `json:"uid"`
-    Text string `json:"text_body"`
-    HTML string `json:"html_body"`
+    UID     uint32 `json:"uid"`
+    Subject string `json:"subject"`
+    From    string `json:"from"`
+    Date    string `json:"date"`
+    Unread  bool   `json:"unread"`
+    Body    struct {
+        Text *string `json:"text,omitempty"`
+        HTML *string `json:"html,omitempty"`
+    } `json:"body"`
 }
 
 func ReadMessage(w http.ResponseWriter, r *http.Request) {
@@ -72,6 +80,8 @@ func ReadMessage(w http.ResponseWriter, r *http.Request) {
     // Create a specifier for the entire raw message
     var bodySection = &imap.FetchItemBodySection{}
     var fetchOptions = &imap.FetchOptions{
+        Envelope:    true,
+        Flags:       true,
         BodySection: []*imap.FetchItemBodySection{bodySection},
     }
 
@@ -81,17 +91,16 @@ func ReadMessage(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    // TODO: Why is it hardcoded to use index 0?
     var msg = msgs[0]
 
     // Extract the raw bytes of the email body
     var bodyBytes = msg.FindBodySection(bodySection)
+    // Could it be an empty email and a valid state?
     if bodyBytes == nil {
-        http.Error(w, "", http.StatusInternalServerError)
         api.Error(w, config.ErrorResponse{
             Code:    http.StatusInternalServerError,
             Message: "Failed to extract message body",
-            Error:   nil, // TODO: Pass proper error message
+            Error:   nil,
         })
         return
     }
@@ -107,8 +116,26 @@ func ReadMessage(w http.ResponseWriter, r *http.Request) {
         return
     }
 
+    var isUnread = true
+    for _, flag := range msg.Flags {
+        if flag == imap.FlagSeen { // \Seen flag
+            isUnread = false
+            break
+        }
+    }
+
+    var fromName string
+    if msg.Envelope != nil && len(msg.Envelope.From) > 0 {
+        var from = msg.Envelope.From[0]
+        fromName = fmt.Sprintf("%s <%s@%s>", from.Name, from.Mailbox, from.Host)
+    }
+
     var detail MessageDetail = MessageDetail{
-        UID: uint32(uid),
+        UID:     uint32(uid),
+        Subject: msg.Envelope.Subject,
+        From:    fromName,
+        Date:    msg.Envelope.Date.UTC().Format(time.RFC3339),
+        Unread:  isUnread,
     }
 
     // Iterate through MIME parts to extract Text and HTML
@@ -122,12 +149,13 @@ func ReadMessage(w http.ResponseWriter, r *http.Request) {
         case *mail.InlineHeader:
             var contentType, _, _ = h.ContentType()
             var b, _ = io.ReadAll(p.Body)
+            var body = string(b)
 
             switch contentType {
             case "text/plain":
-                detail.Text = string(b)
+                detail.Body.Text = &body
             case "text/html":
-                detail.HTML = string(b)
+                detail.Body.HTML = &body
             }
         }
     }

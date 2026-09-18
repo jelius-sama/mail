@@ -1,6 +1,7 @@
 package signin
 
 import (
+	"git.jelius.dev/jelius-sama/mail/template/layout"
 	"git.jelius.dev/jelius-sama/mail/template/page"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/card"
@@ -11,7 +12,12 @@ import (
 
 templ Page(c *page.PageContext) {
 	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
-		{{ c.Metadata.Title = "Sign in" }}
+		{{
+			if c.Metadata == nil {
+				c.Metadata = new(layout.Metadata{})
+			}
+			c.Metadata.Title = "Sign in"
+		}}
 	}
 	@templ.Flush() {
 		@page.Wrapper(c) {
