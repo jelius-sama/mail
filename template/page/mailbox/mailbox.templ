@@ -3,6 +3,7 @@ package mailbox
 import (
 	"fmt"
 	"git.jelius.dev/jelius-sama/mail/template/component"
+	"git.jelius.dev/jelius-sama/mail/template/layout"
 	"git.jelius.dev/jelius-sama/mail/template/page"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
@@ -30,17 +31,24 @@ templ compose() {
 
 var handle = templ.NewOnceHandle()
 
-templ Page(c *page.PageContext) {
+// TODO: Implement websocket to load new messages instantly as they come
+// Implement a context menu in MailCard to perform actions (such as moving to trash)
+templ Page(c *page.PageContext, mailbox *string) {
 	// Either first page load OR HTMX SPA navigation from x page to home page.
 	if (c.IsPartial && c.TargetPart != page.TPBody) || !c.IsPartial {
-		{{ c.Metadata.Title = "Home" }}
+		{{
+			if c.Metadata == nil {
+				c.Metadata = new(layout.Metadata{})
+			}
+			c.Metadata.Title = "Home"
+		}}
 	}
 	@templ.Flush() {
 		@page.Wrapper(c, search, compose) {
 			@handle.Once() {
 				@component.MailCardScript()
 			}
-			@MailLayout(*c.Metadata.Mailbox)
+			@MailLayout(*mailbox)
 		}
 	}
 }
@@ -127,7 +135,7 @@ templ MailLayout(mailbox string) {
 		<template x-if="!loading">
 			<div class="flex flex-col gap-y-4 mb-4">
 				<template x-for="mail in messages" :key="mail.uid">
-					@component.MailCard()
+					@component.MailCard(mailbox)
 				</template>
 				<!-- Empty State -->
 				<template x-if="messages.length === 0">
