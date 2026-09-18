@@ -2,10 +2,10 @@ package main
 
 import (
     "net/http"
-    "os"
     "strings"
 
-    v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
+    "git.jelius.dev/jelius-sama/mail/internal/api/v1"
+    "git.jelius.dev/jelius-sama/mail/internal/config"
     "git.jelius.dev/jelius-sama/mail/internal/middleware"
     "git.jelius.dev/jelius-sama/mail/internal/service/auth"
     "git.jelius.dev/jelius-sama/mail/template/page"
@@ -23,7 +23,7 @@ func Router() *http.ServeMux {
     var mux = http.NewServeMux()
 
     var assetHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        if os.Getenv("GO_ENV") != "production" {
+        if config.EVEnv.Get().Value == config.EMDev.String() {
             w.Header().Set("Cache-Control", "no-store")
         } else {
             w.Header().Set("Cache-Control", "public, max-age=31536000")

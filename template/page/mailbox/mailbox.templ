@@ -5,8 +5,6 @@ import (
 	"git.jelius.dev/jelius-sama/mail/template/component"
 	"git.jelius.dev/jelius-sama/mail/template/layout"
 	"git.jelius.dev/jelius-sama/mail/template/page"
-	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
-	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
 	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
 )
 
@@ -19,14 +17,7 @@ templ search() {
 }
 
 templ compose() {
-	@button.Button(button.Props{
-		Variant: button.VariantOutline,
-		Size:    button.SizeSm,
-	}) {
-		// @icon.Send()
-		@icon.MailPen()
-		Compose
-	}
+	@component.ComposeSheet()
 }
 
 var handle = templ.NewOnceHandle()

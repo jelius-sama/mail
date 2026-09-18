@@ -52,6 +52,12 @@ func initialOpen(p Props) bool {
 	return p.DefaultOpen
 }
 
+type OverlayProps struct {
+	ID         string
+	Class      string
+	Attributes templ.Attributes
+}
+
 type ContentProps struct {
 	Class      string
 	Attributes templ.Attributes
@@ -128,11 +134,20 @@ func CloseFor(id string) templ.Attributes {
 	}
 }
 
-templ Content(props ...ContentProps) {
-	{{ var p ContentProps }}
-	if len(props) > 0 {
-		{{ p = props[0] }}
-	}
+// templ Content[T interface{ ContentProps | OverlayProps }](props ...T) {
+templ Content(props ...any) {
+	{{
+		var p ContentProps
+		var o OverlayProps
+		for i := range props {
+			switch prop := any(props[i]).(type) {
+			case ContentProps:
+				p = prop
+			case OverlayProps:
+				o = prop
+			}
+		}
+	}}
 	if p.Side == "" {
 		{{ p.Side = SideRight }}
 	}
@@ -145,11 +160,15 @@ templ Content(props ...ContentProps) {
 			// comes from cn-sheet-overlay. user-select none is Base UI's
 			// inline style on the backdrop.
 			<div
+				if len(o.ID) != 0 {
+					id={ o.ID }
+				}
 				data-slot="sheet-overlay"
 				data-tui-dialog-backdrop
 				role="presentation"
 				style="user-select: none; -webkit-user-select: none;"
-				class="cn-sheet-overlay fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+				class={ util.CN("cn-sheet-overlay fixed inset-0 z-50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0", o.Class) }
+				{ o.Attributes... }
 			></div>
 			// 1:1 base/ui/sheet.tsx SheetContent (Dialog.Popup): the look
 			// comes from cn-sheet-content; the data-starting-style/

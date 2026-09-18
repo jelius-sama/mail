@@ -1,0 +1,128 @@
+package component
+
+import (
+	"git.jelius.dev/jelius-sama/mail/template/primitive/button"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/icon"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/input"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/label"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/sheet"
+	"git.jelius.dev/jelius-sama/mail/template/primitive/textarea"
+)
+
+templ ComposeSheet() {
+	@sheet.Sheet() {
+		@button.Button(button.Props{
+			Attributes: sheet.Trigger(ctx),
+			Variant:    button.VariantOutline,
+			Size:       button.SizeSm,
+		}) {
+			// @icon.Send()
+			@icon.MailPen()
+			Compose
+		}
+		@sheet.Content(sheet.ContentProps{
+			Side:            sheet.SideRight,
+			HideCloseButton: true,
+			Class:           "max-w-auto min-w-screen md:min-w-[calc(100vw-16rem)]",
+		}, sheet.OverlayProps{
+			Class: "backdrop-filter-none inset-auto",
+		}) {
+			@sheet.Header() {
+				<div class="flex gap-x-3 items-center">
+					@button.Button(button.Props{
+						Variant:    button.VariantOutline,
+						Size:       button.SizeIcon,
+						Attributes: sheet.Close(ctx),
+					}) {
+						@icon.ChevronLeft()
+					}
+					@sheet.Title() {
+						Compose Mail
+					}
+				</div>
+			}
+			<div class="grid flex-1 auto-rows-min gap-6 px-4 overflow-y-auto">
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-from"}) {
+						From
+					}
+					@input.Input(input.Props{ID: "email-from", Value: "TODO: autocomplete from local storage current account"})
+				</div>
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-to"}) {
+						To
+					}
+					@input.Input(input.Props{ID: "email-to"})
+				</div>
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-cc"}) {
+						CC
+					}
+					@input.Input(input.Props{ID: "email-cc"})
+				</div>
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-bcc"}) {
+						BCC
+					}
+					@input.Input(input.Props{ID: "email-bcc"})
+				</div>
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-subject"}) {
+						Subject
+					}
+					@input.Input(input.Props{ID: "email-subject"})
+				</div>
+				<div class="grid gap-2">
+					@label.Label(label.Props{For: "email-body"}) {
+						Body
+					}
+					@textarea.Textarea(textarea.Props{ID: "email-subject", Placeholder: "Type your message here."})
+				</div>
+			</div>
+			@sheet.Footer(sheet.FooterProps{Class: "justify-end flex-row"}) {
+				@button.Button(button.Props{
+					Variant:    button.VariantOutline,
+					Attributes: sheet.Close(ctx),
+					OnClick:    saveDraft(),
+				}) {
+					Save draft
+					@icon.Save()
+				}
+				@button.Button(button.Props{
+					Variant:    button.VariantOutline,
+					Attributes: sheet.Close(ctx),
+					OnClick:    sendEmail(),
+				}) {
+					Send
+					@icon.Send()
+				}
+			}
+		}
+	}
+}
+
+script saveDraft() {
+	window.tui.toast.promise(
+		new Promise((resolve) => {
+			window.setTimeout(() => resolve({ msg: "TODO: Actually save the email in draft mailbox" }), 2000);
+		}),
+		{
+			loading: "Saving draft…",
+			success: (data) => data.msg,
+			error: "Could not save draft.",
+		},
+	);
+}
+
+script sendEmail() {
+window.tui.toast.promise(
+		new Promise((resolve) => {
+			window.setTimeout(() => resolve({ msg: "TODO: Actually send the email" }), 2000);
+		}),
+		{
+			loading: "Sending email…",
+			success: (data) => data.msg,
+			error: "Could not send email.",
+		},
+	);
+}
