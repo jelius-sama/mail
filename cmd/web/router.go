@@ -112,6 +112,7 @@ func Router() *http.ServeMux {
     mux.Handle("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/flags", middleware.RequireAuth(http.HandlerFunc(v1.UpdateFlags)))
     mux.Handle("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/move", middleware.RequireAuth(http.HandlerFunc(v1.MoveMessage)))
     mux.Handle("POST /api/v1/accounts/{account_id}/send", middleware.RequireAuth(http.HandlerFunc(v1.SendMessage)))
+    mux.Handle("POST /api/v1/accounts/{account_id}/draft", middleware.RequireAuth(http.HandlerFunc(v1.DraftMessage)))
 
     mux.Handle("POST /api/service/auth/sign-in", middleware.NotRequireAuth(http.HandlerFunc(auth.SingIn)))
     mux.Handle("POST /api/service/auth/verify-otp", middleware.NotRequireAuth(http.HandlerFunc(auth.VerifyOTP)))

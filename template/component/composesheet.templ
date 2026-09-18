@@ -16,7 +16,6 @@ templ ComposeSheet() {
 			Variant:    button.VariantOutline,
 			Size:       button.SizeSm,
 		}) {
-			// @icon.Send()
 			@icon.MailPen()
 			Compose
 		}
@@ -27,102 +26,187 @@ templ ComposeSheet() {
 		}, sheet.OverlayProps{
 			Class: "backdrop-filter-none inset-auto",
 		}) {
-			@sheet.Header() {
-				<div class="flex gap-x-3 items-center">
+			<!-- Alpine Component Wrapper -->
+			<div x-data="composeMail()" class="flex flex-col h-full max-h-screen">
+				@sheet.Header(sheet.HeaderProps{Class: "px-4"}) {
+					<div class="flex gap-x-3 items-center">
+						@button.Button(button.Props{
+							Variant:    button.VariantOutline,
+							Size:       button.SizeIcon,
+							Attributes: sheet.Close(ctx),
+						}) {
+							@icon.ChevronLeft()
+						}
+						@sheet.Title() {
+							Compose Mail
+						}
+					</div>
+				}
+				<div class="grid flex-1 auto-rows-min gap-6 px-4 py-4 overflow-y-auto">
+					<div class="grid gap-2">
+						@label.Label(label.Props{For: "email-from"}) {
+							From 
+						}
+						@input.Input(input.Props{
+							ID:         "email-from",
+							Attributes: templ.Attributes{"x-model": "form.from"},
+						})
+					</div>
+					<div class="grid gap-2">
+						@label.Label(label.Props{For: "email-to"}) {
+							To 
+						}
+						@input.Input(input.Props{
+							ID:         "email-to",
+							Attributes: templ.Attributes{"x-model": "form.to"},
+						})
+					</div>
+					<div class="grid gap-2">
+						@label.Label(label.Props{For: "email-cc"}) {
+							CC 
+						}
+						@input.Input(input.Props{
+							ID:         "email-cc",
+							Attributes: templ.Attributes{"x-model": "form.cc"},
+						})
+					</div>
+					<div class="grid gap-2">
+						@label.Label(label.Props{For: "email-bcc"}) {
+							BCC 
+						}
+						@input.Input(input.Props{
+							ID:         "email-bcc",
+							Attributes: templ.Attributes{"x-model": "form.bcc"},
+						})
+					</div>
+					<div class="grid gap-2">
+						@label.Label(label.Props{For: "email-subject"}) {
+							Subject 
+						}
+						@input.Input(input.Props{
+							ID:         "email-subject",
+							Attributes: templ.Attributes{"x-model": "form.subject"},
+						})
+					</div>
+					<div class="grid gap-2 flex-1 flex flex-col">
+						@label.Label(label.Props{For: "email-body"}) {
+							Body 
+						}
+						<!-- Fixed ID to "email-body" and added x-model -->
+						@textarea.Textarea(textarea.Props{
+							ID:          "email-body",
+							Placeholder: "Type your message here.",
+							Attributes:  templ.Attributes{"x-model": "form.body", "class": "flex-1 min-h-[200px]"},
+						})
+					</div>
+				</div>
+				@sheet.Footer(sheet.FooterProps{Class: "justify-end flex-row p-4 border-t"}) {
 					@button.Button(button.Props{
-						Variant:    button.VariantOutline,
-						Size:       button.SizeIcon,
-						Attributes: sheet.Close(ctx),
+						Variant: button.VariantOutline,
+						// Assuming your button component merges these attributes with the close trigger safely
+						Attributes: func() templ.Attributes {
+							attrs := sheet.Close(ctx)
+							attrs["@click"] = "submit(true)"
+							return attrs
+						}(),
 					}) {
-						@icon.ChevronLeft()
+						Save draft
+						@icon.Save()
 					}
-					@sheet.Title() {
-						Compose Mail
+					@button.Button(button.Props{
+						Variant: button.VariantDefault,
+						Attributes: func() templ.Attributes {
+							attrs := sheet.Close(ctx)
+							attrs["@click"] = "submit(false)"
+							return attrs
+						}(),
+					}) {
+						Send
+						@icon.Send()
 					}
-				</div>
-			}
-			<div class="grid flex-1 auto-rows-min gap-6 px-4 overflow-y-auto">
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-from"}) {
-						From
-					}
-					@input.Input(input.Props{ID: "email-from", Value: "TODO: autocomplete from local storage current account"})
-				</div>
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-to"}) {
-						To
-					}
-					@input.Input(input.Props{ID: "email-to"})
-				</div>
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-cc"}) {
-						CC
-					}
-					@input.Input(input.Props{ID: "email-cc"})
-				</div>
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-bcc"}) {
-						BCC
-					}
-					@input.Input(input.Props{ID: "email-bcc"})
-				</div>
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-subject"}) {
-						Subject
-					}
-					@input.Input(input.Props{ID: "email-subject"})
-				</div>
-				<div class="grid gap-2">
-					@label.Label(label.Props{For: "email-body"}) {
-						Body
-					}
-					@textarea.Textarea(textarea.Props{ID: "email-subject", Placeholder: "Type your message here."})
-				</div>
+				}
 			</div>
-			@sheet.Footer(sheet.FooterProps{Class: "justify-end flex-row"}) {
-				@button.Button(button.Props{
-					Variant:    button.VariantOutline,
-					Attributes: sheet.Close(ctx),
-					OnClick:    saveDraft(),
-				}) {
-					Save draft
-					@icon.Save()
-				}
-				@button.Button(button.Props{
-					Variant:    button.VariantOutline,
-					Attributes: sheet.Close(ctx),
-					OnClick:    sendEmail(),
-				}) {
-					Send
-					@icon.Send()
-				}
-			}
 		}
 	}
-}
+	<!-- Alpine JS Logic -->
+	<script>
+		document.addEventListener('alpine:init', () => {
+			Alpine.data('composeMail', () => ({
+				form: {
+					from: '',
+					to: '',
+					cc: '',
+					bcc: '',
+					subject: '',
+					body: ''
+				},
+				
+				init() {
+					// Pre-fill the "From" address on load
+					const stored = localStorage.getItem('currentMailboxUser');
+					if (stored) {
+						try {
+							const user = JSON.parse(stored);
+							this.form.from = user.NamedAddress || user.Address || '';
+						} catch(e) {
+							console.error("Failed to parse current user", e);
+						}
+					}
+				},
 
-script saveDraft() {
-	window.tui.toast.promise(
-		new Promise((resolve) => {
-			window.setTimeout(() => resolve({ msg: "TODO: Actually save the email in draft mailbox" }), 2000);
-		}),
-		{
-			loading: "Saving draft…",
-			success: (data) => data.msg,
-			error: "Could not save draft.",
-		},
-	);
-}
+				async submit(isDraft) {
+					// Setup Toast states and endpoints
+					const loadingMsg = isDraft ? "Saving draft…" : "Sending email…";
+					const successMsg = isDraft ? "Draft saved successfully." : "Email sent!";
+					const errorMsg   = isDraft ? "Could not save draft." : "Could not send email.";
+					
+					// Fetch the user index for the API route
+					const stored = localStorage.getItem('currentMailboxUser');
+					if (!stored) {
+						window.tui.toast.error("User session not found.");
+						return;
+					}
+					const userIndex = JSON.parse(stored).index;
 
-script sendEmail() {
-window.tui.toast.promise(
-		new Promise((resolve) => {
-			window.setTimeout(() => resolve({ msg: "TODO: Actually send the email" }), 2000);
-		}),
-		{
-			loading: "Sending email…",
-			success: (data) => data.msg,
-			error: "Could not send email.",
-		},
-	);
+					// Define the assumed API endpoints
+					const endpoint = isDraft 
+						? `/api/v1/accounts/${userIndex}/draft`
+						: `/api/v1/accounts/${userIndex}/send`;
+
+					// Execute the fetch wrapped in your existing Toast Promise UI
+					window.tui.toast.promise(
+						new Promise(async (resolve, reject) => {
+							try {
+								const res = await fetch(endpoint, {
+									method: 'POST',
+									headers: { 'Content-Type': 'application/json' },
+									body: JSON.stringify(this.form)
+								});
+
+								if (!res.ok) throw new Error(await res.text());
+								
+								// Clear form if sent successfully
+								if (!isDraft) {
+									this.form.to = '';
+									this.form.cc = '';
+									this.form.bcc = '';
+									this.form.subject = '';
+									this.form.body = '';
+								}
+								
+								resolve({ msg: successMsg });
+							} catch (err) {
+								reject(err);
+							}
+						}),
+						{
+							loading: loadingMsg,
+							success: (data) => data.msg,
+							error: errorMsg,
+						}
+					);
+				}
+			}));
+		});
+	</script>
 }

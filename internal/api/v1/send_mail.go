@@ -1,9 +1,10 @@
 package v1
 
 import (
+    "encoding/json"
     "net/http"
+    "net/mail"
     "strconv"
-    "strings"
     "time"
 
     "git.jelius.dev/jelius-sama/mail/internal/api"
@@ -14,20 +15,37 @@ import (
     "github.com/emersion/go-imap/v2/imapclient"
 )
 
-func parseNamedAddress(namedAddress string) string {
-    if len(namedAddress) == 0 {
-        return ""
+// TODO: Support attachments
+// ComposeRequest represents the incoming JSON payload from Alpine.js
+type ComposeRequest struct {
+    From    string `json:"from"`
+    To      string `json:"to"`
+    Cc      string `json:"cc"`
+    Bcc     string `json:"bcc"`
+    Subject string `json:"subject"`
+    Body    string `json:"body"`
+}
+
+// parseAddressList is a helper to convert a comma-separated string of emails into model.MailUser slice
+func parseAddressList(addrs string) ([]model.MailUser, error) {
+    if addrs == "" {
+        return nil, nil
     }
 
-    if strings.Contains(namedAddress, "<") && strings.Contains(namedAddress, ">") {
-        if name, found := strings.CutSuffix(namedAddress, " <"); found {
-            return name
-        } else {
-            return ""
-        }
+    var parsedAddrs, err = mail.ParseAddressList(addrs)
+    if err != nil {
+        return nil, err
     }
 
-    return ""
+    var users []model.MailUser
+    for _, a := range parsedAddrs {
+        users = append(users, model.MailUser{
+            Address:      a.Address,
+            Name:         a.Name,
+            NamedAddress: a.String(),
+        })
+    }
+    return users, nil
 }
 
 func SendMessage(w http.ResponseWriter, r *http.Request) {
@@ -43,18 +61,87 @@ func SendMessage(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    var rawEmailBytes, sendErr = util.SendMail(model.Mail{
-        From: config.AppConfig.Account[accID].User,
-        // TODO: use request body instead of hardcoding
-        To: config.AppConfig.Account[1].User,
-        Body: model.Body{ // TODO: Use HTML to build a signature email style
-            HTML: "<html><body><h1>This is a plain text message.</h1></body></html>",
+    // TODO: Support attachments
+    // Decode the JSON Request Body
+    var req ComposeRequest
+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusBadRequest,
+            Message: "Invalid request payload",
+            Error:   nil,
+        })
+        return
+    }
+
+    // Parse and Validate the 'From' Field
+    var parsedFrom, parseErr = mail.ParseAddress(req.From)
+    if parseErr != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusBadRequest,
+            Message: "Invalid sender address format",
+            Error:   nil,
+        })
+        return
+    }
+
+    if parsedFrom.Address != account.User.Address {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusForbidden,
+            Message: "Sender address does not match the authenticated account",
+            Error:   nil,
+        })
+        return
+    }
+
+    // Parse To, CC, and BCC lists
+    var toUsers, parseToErr = parseAddressList(req.To)
+    if parseToErr != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusBadRequest,
+            Message: "Invalid 'To' address format",
+            Error:   nil,
+        })
+        return
+    }
+
+    var ccUsers, parseCcErr = parseAddressList(req.Cc)
+    if parseCcErr != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusBadRequest,
+            Message: "Invalid 'CC' address format",
+            Error:   nil,
+        })
+        return
+    }
+
+    var bccUsers, parseBccErr = parseAddressList(req.Bcc)
+    if parseBccErr != nil {
+        api.Error(w, config.ErrorResponse{
+            Code:    http.StatusBadRequest,
+            Message: "Invalid 'BCC' address format",
+            Error:   nil,
+        })
+        return
+    }
+
+    var mailPayload = model.Mail{
+        From: model.MailUser{
+            Address:      parsedFrom.Address,
+            Name:         parsedFrom.Name,
+            NamedAddress: parsedFrom.String(),
         },
-        Subject:    "Hello World",
-        BCC:        nil,
-        CC:         nil,
+        To:      toUsers,
+        CC:      ccUsers,
+        BCC:     bccUsers,
+        Subject: req.Subject,
+        Body: model.Body{
+            Text: req.Body,
+        },
         Attachment: nil,
-    }, nil)
+    }
+
+    // Send the email
+    var rawEmailBytes, sendErr = util.SendMail(mailPayload, nil)
     if sendErr != nil {
         api.Error(w, config.ErrorResponse{
             Code:    http.StatusInternalServerError,
@@ -64,12 +151,12 @@ func SendMessage(w http.ResponseWriter, r *http.Request) {
         return
     }
 
+    // IMAP Sync to "Sent" folder
     var client, dialErr = imapclient.DialTLS(formatIMAPDialAddress(), nil)
     if dialErr != nil {
         imapConErr(w, dialErr)
         return
     }
-
     defer client.Close()
 
     if err := client.Login(account.User.Address, account.Password).Wait(); err != nil {
@@ -77,43 +164,35 @@ func SendMessage(w http.ResponseWriter, r *http.Request) {
         return
     }
 
-    // We want the saved email to instantly appear as "Read" (\Seen) in the Sent folder.
     var options = &imap.AppendOptions{
         Flags: []imap.Flag{imap.FlagSeen},
         Time:  time.Now(),
     }
 
-    // Start the APPEND command targeting the "Sent" folder.
-    // We must provide the exact size of the payload upfront.
     var appendCmd = client.Append("Sent", int64(len(rawEmailBytes)), options)
 
-    // Write the bytes to the server
     if _, err := appendCmd.Write(rawEmailBytes); err != nil {
-        // FIXME: Maybe introduce a database to save failed sync attempts so that they can be synced at a later point?
-        // Note that the mail is already sent at this point, however it won't appear in the client's "Sent" Mailbox
         api.Error(w, config.ErrorResponse{
-            Code:    http.StatusInternalServerError,
-            Message: "Failed to write to Sent folder",
+            Code:    (http.StatusMultiStatus << 22) | (http.StatusOK << 11) | http.StatusInternalServerError,
+            Message: "Email sent successfully BUT failed to write to Sent folder",
             Error:   err,
         })
         return
     }
 
-    // MUST close the writer to signal the end of the data stream
     if err := appendCmd.Close(); err != nil {
         api.Error(w, config.ErrorResponse{
-            Code:    http.StatusInternalServerError,
-            Message: "Failed to close append stream",
+            Code:    (http.StatusMultiStatus << 22) | (http.StatusOK << 11) | http.StatusInternalServerError,
+            Message: "Email sent successfully BUT failed to close append stream",
             Error:   err,
         })
         return
     }
 
-    // Wait for the server to process and return an OK status
     if _, err := appendCmd.Wait(); err != nil {
         api.Error(w, config.ErrorResponse{
-            Code:    http.StatusInternalServerError,
-            Message: "IMAP server rejected the append",
+            Code:    (http.StatusMultiStatus << 22) | (http.StatusOK << 11) | http.StatusInternalServerError,
+            Message: "Email sent successfully BUT IMAP server rejected the append",
             Error:   err,
         })
         return
