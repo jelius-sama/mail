@@ -2,10 +2,10 @@ package main
 
 import (
     "net/http"
-    "os"
     "strings"
 
-    v1 "git.jelius.dev/jelius-sama/mail/internal/api/v1"
+    "git.jelius.dev/jelius-sama/mail/internal/api/v1"
+    "git.jelius.dev/jelius-sama/mail/internal/config"
     "git.jelius.dev/jelius-sama/mail/internal/middleware"
     "git.jelius.dev/jelius-sama/mail/internal/service/auth"
     "git.jelius.dev/jelius-sama/mail/template/page"
@@ -23,7 +23,7 @@ func Router() *http.ServeMux {
     var mux = http.NewServeMux()
 
     var assetHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        if os.Getenv("GO_ENV") != "production" {
+        if config.EVEnv.Get().Value == config.EMDev.String() {
             w.Header().Set("Cache-Control", "no-store")
         } else {
             w.Header().Set("Cache-Control", "public, max-age=31536000")
@@ -112,6 +112,7 @@ func Router() *http.ServeMux {
     mux.Handle("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/flags", middleware.RequireAuth(http.HandlerFunc(v1.UpdateFlags)))
     mux.Handle("PATCH /api/v1/accounts/{account_id}/mailboxes/{mailbox}/messages/{uid}/update/move", middleware.RequireAuth(http.HandlerFunc(v1.MoveMessage)))
     mux.Handle("POST /api/v1/accounts/{account_id}/send", middleware.RequireAuth(http.HandlerFunc(v1.SendMessage)))
+    mux.Handle("POST /api/v1/accounts/{account_id}/draft", middleware.RequireAuth(http.HandlerFunc(v1.DraftMessage)))
 
     mux.Handle("POST /api/service/auth/sign-in", middleware.NotRequireAuth(http.HandlerFunc(auth.SingIn)))
     mux.Handle("POST /api/service/auth/verify-otp", middleware.NotRequireAuth(http.HandlerFunc(auth.VerifyOTP)))

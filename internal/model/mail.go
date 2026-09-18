@@ -10,12 +10,12 @@ type MailUser struct {
 
 type Mail struct {
     From       MailUser
-    To         MailUser
+    To         []MailUser
     Body       Body
     Subject    string
-    BCC        []string
-    CC         []string
-    Attachment []string
+    BCC        []MailUser
+    CC         []MailUser
+    Attachment []MailUser
     Time       time.Time // sent or received time
 }
 

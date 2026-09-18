@@ -114,7 +114,7 @@ func SingIn(w http.ResponseWriter, r *http.Request) {
 
     if _, err := util.SendMail(model.Mail{
         From:    config.AppConfig.Server.NoReply,
-        To:      config.AppConfig.Account[0].User, // NOTE: Line 25-26
+        To:      []model.MailUser{config.AppConfig.Account[0].User}, // NOTE: Line 25-26, not sure what this means anymore, check commit history.
         Subject: "Your auth token",
         Body: model.Body{
             HTML: fmt.Sprintf("<html><h1>%s<h1></html>", otp),
