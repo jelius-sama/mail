@@ -9,6 +9,14 @@ import (
 	"git.jelius.dev/jelius-sama/mail/template/primitive/textarea"
 )
 
+const handleSizeChange = `
+    if ($event.detail.state === 'collapsed' && $event.detail.isMobile === false) {
+        $el.style.setProperty('min-width', 'calc(100vw - 3rem)', 'important');
+    } else if ($event.detail.state === 'expanded' && $event.detail.isMobile === false) {
+        $el.style.setProperty('min-width', 'calc(100vw - 16rem)', 'important');
+    }
+`
+
 templ ComposeSheet() {
 	@sheet.Sheet() {
 		@button.Button(button.Props{
@@ -22,7 +30,8 @@ templ ComposeSheet() {
 		@sheet.Content(sheet.ContentProps{
 			Side:            sheet.SideRight,
 			HideCloseButton: true,
-			Class:           "max-w-auto min-w-screen md:min-w-[calc(100vw-16rem)]",
+			Attributes:      templ.Attributes{"@sidebar:change.window": handleSizeChange},
+			Class:           "max-w-auto min-w-screen md:min-w-[calc(100vw-16rem)] transition-all duration-200 ease-linear",
 		}, sheet.OverlayProps{
 			Class: "backdrop-filter-none inset-auto",
 		}) {

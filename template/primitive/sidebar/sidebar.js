@@ -75,6 +75,13 @@
             (collapsed ? "false" : "true") +
             "; path=/; max-age=" +
             SIDEBAR_COOKIE_MAX_AGE;
+        window.dispatchEvent(new CustomEvent("sidebar:change", {
+            detail: {
+                state: collapsed ? "collapsed" : "expanded",
+                isOpen: !collapsed,
+                isMobile: window.matchMedia(MOBILE_QUERY).matches,
+            }
+        }));
     }
     window.toggleSidebar = toggleSidebar
 
